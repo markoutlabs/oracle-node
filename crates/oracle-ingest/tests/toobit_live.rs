@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use oracle_ingest::transport::WebSocketConnector;
 use oracle_ingest::venues::toobit_connect::ToobitConnector;
-use oracle_ingest::venues::{VenueAdapter, VenueSpec, toobit};
+use oracle_ingest::venues::{Decoder, VenueAdapter, VenueSpec, toobit};
 use oracle_ingest::{ExchangeAdapter as _, IngestEvent, InstrumentSpec};
 use oracle_types::{MarketKind, Venue};
 use tokio::sync::mpsc;
@@ -49,7 +49,7 @@ async fn live_toobit_books_arrive_each_second() {
         idle_timeout: Duration::from_secs(10),
         resubscribe_after: None,
         max_session: Duration::from_secs(3_600),
-        decode: toobit::decode,
+        decode: Decoder::Venue(toobit::decode),
     };
     let connector = ToobitConnector::new(WebSocketConnector).expect("a client");
     let adapter =

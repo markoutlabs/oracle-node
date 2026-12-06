@@ -13,10 +13,8 @@
 //! same session runs on those reads.
 
 pub mod adapter;
-pub mod bitfinex;
 pub mod bitget;
 pub mod bitstamp;
-pub mod bybit;
 pub mod coinbase;
 #[cfg(test)]
 mod conformance;
@@ -24,7 +22,6 @@ pub mod deribit;
 pub mod dydx;
 pub mod gate;
 pub mod hyperliquid;
-pub mod kraken;
 pub mod kraken_futures;
 pub mod kucoin;
 pub mod kucoin_connect;
@@ -33,10 +30,12 @@ pub mod mexc;
 pub mod mexc_connect;
 pub mod okx;
 pub mod rest_frames;
+pub mod stream;
 pub mod toobit;
 pub mod toobit_connect;
 
-pub use adapter::{DecodeFn, VenueAdapter, VenueHandler, VenueSpec};
+pub use adapter::{DecodeFn, Decoder, VenueAdapter, VenueHandler, VenueSpec};
+pub use stream::{StreamHandler, stream_specs};
 
 use std::sync::Arc;
 
@@ -57,7 +56,7 @@ pub(crate) fn moving_kinds(venue: Venue, entry: &InstrumentEntry) -> Vec<ObsKind
     let top_and_depth = matches!(
         (venue, perp),
         (
-            Venue::Bybit | Venue::Okx | Venue::Kraken | Venue::Deribit | Venue::Hyperliquid,
+            Venue::Okx | Venue::Kraken | Venue::Deribit | Venue::Hyperliquid,
             _
         ) | (Venue::Mexc, false)
             | (Venue::Kucoin, _)

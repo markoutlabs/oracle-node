@@ -1,9 +1,10 @@
 //! Recorded frames through one connection's decoder, with no session.
 
+use markout_venues_stream::PublicStream;
 use oracle_types::{Fixed, MarketKind, ObsKind, Observation, Venue};
 
 use crate::session::MessageHandler;
-use crate::venues::{DecodeFn, VenueHandler};
+use crate::venues::{DecodeFn, StreamHandler, VenueHandler};
 use crate::{DecodeError, InstrumentMap, InstrumentSpec};
 
 /// The receipt time that a [`Feed`] stamps, unless [`Feed::at`] sets another.
@@ -48,6 +49,21 @@ impl Feed {
     ) -> Self {
         let map = InstrumentMap::new(venue, market, instruments).expect("a valid test map");
         Self::new(VenueHandler::new(map, decode))
+    }
+
+    /// A feed through a venue's public stream, over `instruments` of one market.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the instruments do not make a map, such as a symbol twice.
+    #[must_use]
+    pub fn stream<P: PublicStream + 'static>(
+        venue: Venue,
+        market: MarketKind,
+        instruments: &[InstrumentSpec],
+    ) -> Self {
+        let map = InstrumentMap::new(venue, market, instruments).expect("a valid test map");
+        Self::new(StreamHandler::<P>::new(map))
     }
 
     /// Stamps each observation with `recv_ns`.

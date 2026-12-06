@@ -1,9 +1,10 @@
 //! Each adapter reads the funding fields of a recorded venue message. The
 //! fixtures are live messages, captured on 2026-10-09.
 
+use markout_venue_bybit::public_stream::{Bybit, recordings};
 use oracle_ingest::binance::BinanceHandler;
 use oracle_ingest::testing::{Feed, fixed, instrument};
-use oracle_ingest::venues::{DecodeFn, bybit, deribit, kraken_futures, okx};
+use oracle_ingest::venues::{DecodeFn, deribit, kraken_futures, okx};
 use oracle_ingest::{DecodeError, InstrumentMap};
 use oracle_types::{
     Fixed, FundingBasis, FundingInfo, MarketKind, NANOS_PER_SEC, ObsKind, Observation,
@@ -106,18 +107,13 @@ fn binance_states_the_interval_from_the_funding_info_list() {
 
 #[test]
 fn bybit_deltas_keep_the_fields_that_did_not_change() {
-    let text = fixture("bybit-tickers.jsonl");
-    let mut lines = text.lines();
+    let mut lines = recordings::TICKERS.lines();
     let (snapshot, delta) = (
         lines.next().expect("a snapshot"),
         lines.next().expect("a delta"),
     );
-    let mut feed = perp(
-        bybit::decode,
-        Venue::Bybit,
-        MarketKind::LinearPerp,
-        "BTCUSDT",
-    );
+    let linear = MarketKind::LinearPerp;
+    let mut feed = Feed::stream::<Bybit>(Venue::Bybit, linear, &[instrument("BTCUSDT", linear)]);
 
     let full = FundingInfo {
         interval_ns: Some(8 * HOUR_NS),

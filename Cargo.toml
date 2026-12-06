@@ -18,7 +18,7 @@ members = [
 [workspace.package]
 version = "0.3.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 license = "Apache-2.0"
 repository = "https://github.com/markoutlabs/oracle-node"
 
@@ -33,6 +33,14 @@ oracle-server = { path = "crates/oracle-server", version = "0.3.0" }
 oracle-node = { path = "crates/oracle-node", version = "0.3.0" }
 oracle-transport = { path = "crates/oracle-transport", version = "0.3.0" }
 oracle-registry-api = { path = "crates/oracle-registry-api", version = "0.3.0" }
+
+# The exchange readers: each venue crate of the `venues` repo states its stream's wire facts
+# and `decode` under `public-stream`, and `oracle_ingest::venues::stream` maps them. Every
+# venue crate pins the same rev.
+markout-venues-stream = { git = "https://github.com/markoutlabs/venues", rev = "3d2487410a0feae49a566e29446d713e8bf59d5d" }
+markout-venue-bitfinex = { git = "https://github.com/markoutlabs/venues", rev = "3d2487410a0feae49a566e29446d713e8bf59d5d", default-features = false, features = ["public-stream"] }
+markout-venue-bybit = { git = "https://github.com/markoutlabs/venues", rev = "3d2487410a0feae49a566e29446d713e8bf59d5d", default-features = false, features = ["public-stream"] }
+markout-venue-kraken = { git = "https://github.com/markoutlabs/venues", rev = "3d2487410a0feae49a566e29446d713e8bf59d5d", default-features = false, features = ["public-stream"] }
 
 # Internet Computer. The canister uses these; the SDK and the node use
 # `ic-response-verification` to check the certificate on fetched documents.

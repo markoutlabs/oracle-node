@@ -363,6 +363,28 @@ impl Continuity {
 /// A venue's checksum of its book: CRC32 of the venue's own text.
 pub type ChecksumFn = fn(&LocalBook) -> Option<u32>;
 
+/// How a venue's checksum reads the book.
+#[derive(Clone, Copy, Debug)]
+pub enum Checksum {
+    /// Reads the book, for a venue whose decoder is still in this crate.
+    Book(ChecksumFn),
+    /// A `venues` crate's formula over the text of the best levels a side, as many as it states.
+    Text(usize, markout_venues_stream::ChecksumFn),
+}
+
+impl Checksum {
+    /// `None` when a level of the book has no text.
+    fn of(self, book: &LocalBook) -> Option<u32> {
+        match self {
+            Self::Book(checksum) => checksum(book),
+            Self::Text(levels, checksum) => Some(checksum(
+                &book.top_text(Side::Bid, levels)?,
+                &book.top_text(Side::Ask, levels)?,
+            )),
+        }
+    }
+}
+
 /// How one venue keeps its books: the proof, the depth and the checksum.
 #[derive(Clone, Copy, Debug)]
 pub struct BookRule {
@@ -373,7 +395,7 @@ pub struct BookRule {
     pub depth: Option<usize>,
     /// The checksum the venue sends, if any. A message that carries one must
     /// match the book after it applies.
-    pub checksum: Option<ChecksumFn>,
+    pub checksum: Option<Checksum>,
     /// The levels per side that an observation shows: no more than the proof
     /// covers. With 1, the book gives only its best bid and ask.
     pub shown: usize,
@@ -401,7 +423,7 @@ impl BookRule {
     /// Checks the venue's checksum.
     #[must_use]
     pub const fn checksum(mut self, checksum: ChecksumFn) -> Self {
-        self.checksum = Some(checksum);
+        self.checksum = Some(Checksum::Book(checksum));
         self
     }
 
@@ -519,7 +541,7 @@ impl BookKeeper {
             book.truncate(depth);
         }
         if let (Some(checksum), Some(sent)) = (rule.checksum, message.checksum)
-            && checksum(book) != Some(sent)
+            && checksum.of(book) != Some(sent)
         {
             return Err(DecodeError::Resync(format!("{key}: checksum mismatch")));
         }
@@ -536,7 +558,7 @@ impl BookKeeper {
             return Ok(());
         };
         match self.books.get(key) {
-            Some(kept) if checksum(&kept.book) == Some(sent) => Ok(()),
+            Some(kept) if checksum.of(&kept.book) == Some(sent) => Ok(()),
             _ => Err(DecodeError::Resync(format!("{key}: checksum mismatch"))),
         }
     }
@@ -678,9 +700,6 @@ pub struct Books {
     /// A second book of each instrument, for a venue that streams the top of
     /// book apart from the depth (Bybit).
     pub tops: BookKeeper,
-    /// The channel and the venue symbol of each channel id, for venues that
-    /// name a subscription by a number the server picks (Bitfinex).
-    pub channels: HashMap<u64, (&'static str, String)>,
     funding: HashMap<Arc<str>, LastFunding>,
 }
 
@@ -689,7 +708,6 @@ impl Books {
     pub fn clear(&mut self) {
         self.keeper.clear();
         self.tops.clear();
-        self.channels.clear();
         self.funding.clear();
     }
 

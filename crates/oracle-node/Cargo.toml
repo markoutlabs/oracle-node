@@ -77,6 +77,9 @@ oracle-registry-api = { workspace = true, optional = true }
 oracle-server = { workspace = true, optional = true }
 oracle-types.workspace = true
 oracle-wire = { workspace = true, features = ["libsecp"] }
+markout-venue-bitfinex.workspace = true
+markout-venue-bybit.workspace = true
+markout-venue-kraken.workspace = true
 
 age = { workspace = true, optional = true }
 anyhow.workspace = true

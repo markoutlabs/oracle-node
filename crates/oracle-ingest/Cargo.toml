@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 oracle-types.workspace = true
+markout-venues-stream.workspace = true
 
 arc-swap.workspace = true
 async-trait.workspace = true
@@ -33,6 +34,9 @@ testing = []
 
 [dev-dependencies]
 hex.workspace = true
+markout-venue-bitfinex = { workspace = true, features = ["recordings"] }
+markout-venue-bybit = { workspace = true, features = ["recordings"] }
+markout-venue-kraken = { workspace = true, features = ["recordings"] }
 # The crate itself with the harness on, for its own tests.
 oracle-ingest = { path = ".", features = ["testing"] }
 oracle-types = { workspace = true }

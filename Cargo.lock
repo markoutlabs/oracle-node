@@ -2732,6 +2732,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "markout-venue-bitfinex"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+dependencies = [
+ "crc32fast",
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-bybit"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-kraken"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+dependencies = [
+ "crc32fast",
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
+name = "markout-venues-stream"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+dependencies = [
+ "serde_json",
+ "thiserror 2.0.19",
+]
+
+[[package]]
 name = "matchers"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2991,6 +3033,10 @@ dependencies = [
  "crc32fast",
  "futures-util",
  "hex",
+ "markout-venue-bitfinex",
+ "markout-venue-bybit",
+ "markout-venue-kraken",
+ "markout-venues-stream",
  "oracle-ingest",
  "oracle-types",
  "prost",
@@ -3025,6 +3071,9 @@ dependencies = [
  "hkdf 0.12.4",
  "ic-agent",
  "ipnet",
+ "markout-venue-bitfinex",
+ "markout-venue-bybit",
+ "markout-venue-kraken",
  "nix",
  "oracle-agg",
  "oracle-client",

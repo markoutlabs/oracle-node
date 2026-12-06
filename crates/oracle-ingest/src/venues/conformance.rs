@@ -8,6 +8,9 @@
     reason = "fixed recordings; an out-of-range index is a failing test"
 )]
 
+use markout_venue_bitfinex::public_stream::{Bitfinex, recordings as bitfinex_recordings};
+use markout_venue_bybit::public_stream::{Bybit, recordings as bybit_recordings};
+use markout_venue_kraken::public_stream::{BOOK_RULE as KRAKEN_RULE, Kraken, recordings};
 use oracle_types::{MarketKind, ObsKind, Observation, Venue};
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -89,11 +92,11 @@ const BINANCE: Book = Book {
 
 const BYBIT: Book = Book {
     feed: || {
-        let spot = instrument("BTCUSDT", MarketKind::Spot);
-        venue_feed(super::bybit::decode, Venue::Bybit, MarketKind::Spot, spot)
+        let spot = instrument("BTCUSDT", MarketKind::Spot).with_depth();
+        Feed::stream::<Bybit>(Venue::Bybit, MarketKind::Spot, &[spot])
     },
     // Recorded from Bybit spot on 2026-10-06.
-    recorded: include_str!("../../tests/fixtures/bybit-book.jsonl"),
+    recorded: bybit_recordings::BOOK,
     symbol: "BTCUSDT",
     proof: Proof::Chain,
     messages: 13,
@@ -146,11 +149,11 @@ const COINBASE: Book = Book {
 
 const KRAKEN: Book = Book {
     feed: || {
-        let spot = instrument("BTC/USD", MarketKind::Spot);
-        venue_feed(super::kraken::decode, Venue::Kraken, MarketKind::Spot, spot)
+        let spot = instrument("BTC/USD", MarketKind::Spot).with_depth();
+        Feed::stream::<Kraken>(Venue::Kraken, MarketKind::Spot, &[spot])
     },
     // Recorded from Kraken on 2026-10-06 at depth 100.
-    recorded: include_str!("../../tests/fixtures/kraken-book.jsonl"),
+    recorded: recordings::BOOK,
     symbol: "BTC/USD",
     proof: Proof::Checksum,
     messages: 29,
@@ -185,17 +188,12 @@ const DERIBIT: Book = Book {
 
 const BITFINEX: Book = Book {
     feed: || {
-        let perp = instrument("tETHF0:USTF0", MarketKind::LinearPerp);
-        venue_feed(
-            super::bitfinex::decode,
-            Venue::Bitfinex,
-            MarketKind::LinearPerp,
-            perp,
-        )
+        let perp = instrument("tETHF0:USTF0", MarketKind::LinearPerp).with_depth();
+        Feed::stream::<Bitfinex>(Venue::Bitfinex, MarketKind::LinearPerp, &[perp])
     },
     // Recorded from Bitfinex on 2026-10-29 with checksums on: a snapshot, 57
     // updates and two checksums.
-    recorded: include_str!("../../tests/fixtures/bitfinex-checksum.jsonl"),
+    recorded: bitfinex_recordings::CHECKSUM,
     symbol: "tETHF0:USTF0",
     proof: Proof::PeriodicChecksum,
     messages: 56,
@@ -573,8 +571,12 @@ fn kraken_without_asks(first: &str, _: &str) -> String {
         let parsed = crate::depth::level(price, qty).expect("a recorded level");
         bids.set_with_text(Side::Bid, parsed.price, parsed.qty, Some((price, qty)));
     }
-    bids.truncate(super::kraken::BOOK_DEPTH);
-    let checksum = super::kraken::checksum(&bids).expect("every level has its text");
+    bids.truncate(KRAKEN_RULE.depth.expect("a kept depth"));
+    let (levels, checksum) = KRAKEN_RULE.checksum.expect("a checksum");
+    let text = bids
+        .top_text(Side::Bid, levels)
+        .expect("every level has its text");
+    let checksum = checksum(&text, &[]);
     let emptied = without(first, r#""asks":"#);
     let at = emptied.find(r#""checksum":"#).expect("a checksum") + r#""checksum":"#.len();
     let end = at
@@ -737,12 +739,8 @@ const OKX_TOP: Top = Top {
 
 const BYBIT_TOP: Top = Top {
     feed: || {
-        top_feed(
-            super::bybit::decode,
-            Venue::Bybit,
-            MarketKind::Spot,
-            "BTCUSDT",
-        )
+        let spot = instrument("BTCUSDT", MarketKind::Spot);
+        Feed::stream::<Bybit>(Venue::Bybit, MarketKind::Spot, &[spot])
     },
     symbol: "BTCUSDT",
     quote: r#"{"topic":"orderbook.1.BTCUSDT","type":"snapshot","ts":1754582400123,"data":{"s":"BTCUSDT","b":[["64312.00","0.500"]],"a":[["64313.00","0.250"]],"u":18521288}}"#,
@@ -789,12 +787,8 @@ const LIGHTER_TOP: Top = Top {
 
 const KRAKEN_TOP: Top = Top {
     feed: || {
-        top_feed(
-            super::kraken::decode,
-            Venue::Kraken,
-            MarketKind::Spot,
-            "BTCUSD",
-        )
+        let spot = instrument("BTCUSD", MarketKind::Spot);
+        Feed::stream::<Kraken>(Venue::Kraken, MarketKind::Spot, &[spot])
     },
     symbol: "BTCUSD",
     quote: r#"{"channel":"ticker","type":"update","data":[{"symbol":"BTCUSD","bid":64312.0,"bid_qty":0.5,"ask":64313.0,"ask_qty":0.25,"last":64312.1}]}"#,

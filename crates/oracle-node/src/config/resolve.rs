@@ -4,13 +4,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
+use markout_venue_bitfinex::public_stream::Bitfinex;
+use markout_venue_bybit::public_stream::Bybit;
+use markout_venue_kraken::public_stream::Kraken;
 use oracle_agg::FeedConfig;
 use oracle_agg::config::{QuoteConversion, SourceConfig};
 use oracle_ingest::InstrumentSpec;
 use oracle_ingest::binance::BinanceConfig;
 use oracle_ingest::venues::{
-    DecodeFn, VenueSpec, bitfinex, bitget, bitstamp, bybit, coinbase, deribit, dydx, gate,
-    hyperliquid, kraken, kraken_futures, kucoin, lighter, mexc, okx, toobit,
+    DecodeFn, Decoder, VenueSpec, bitget, bitstamp, coinbase, deribit, dydx, gate, hyperliquid,
+    kraken_futures, kucoin, lighter, mexc, okx, stream_specs, toobit,
 };
 use oracle_types::{Fixed, InstrumentId, MarketKind, ObsKind, Symbol, Venue};
 use oracle_wire::{check_endpoint, feed_id};
@@ -274,10 +277,14 @@ pub fn resolve_feeds(
 
     let mut venues: BTreeMap<Venue, Vec<VenueConnection>> = BTreeMap::new();
     for ((venue, market), instruments) in by_venue {
-        for chunk in instruments.chunks(markets_per_connection(venue, market)) {
-            let connection = venue_connection(venue, market, chunk)?;
-            venues.entry(venue).or_default().push(connection);
-        }
+        let connections = match stream_connections(venue, market, &instruments) {
+            Some(connections) => connections?,
+            None => instruments
+                .chunks(markets_per_connection(venue, market))
+                .map(|chunk| venue_connection(venue, market, chunk))
+                .collect::<Result<_, _>>()?,
+        };
+        venues.entry(venue).or_default().extend(connections);
         venues
             .entry(venue)
             .or_default()
@@ -392,7 +399,7 @@ fn book_connections(
                     idle_timeout: VENUE_IDLE_TIMEOUT,
                     resubscribe_after: Some(VENUE_RESUBSCRIBE_AFTER),
                     max_session: VENUE_MAX_SESSION,
-                    decode: coinbase::decode_book,
+                    decode: Decoder::Venue(coinbase::decode_book),
                 },
                 instruments: books.to_vec(),
             }
@@ -400,11 +407,35 @@ fn book_connections(
         .collect()
 }
 
+/// The connections of a venue whose stream lives in its `venues` crate, which also splits
+/// the markets over connections; `None` for the other venues.
+fn stream_connections(
+    venue: Venue,
+    market: MarketKind,
+    instruments: &[InstrumentSpec],
+) -> Option<Result<Vec<VenueConnection>, ConfigError>> {
+    let specs = match (venue, market) {
+        (Venue::Kraken, MarketKind::Spot) => stream_specs::<Kraken>(venue, market, instruments),
+        (Venue::Bitfinex, _) => stream_specs::<Bitfinex>(venue, market, instruments),
+        (Venue::Bybit, _) => stream_specs::<Bybit>(venue, market, instruments),
+        _ => return None,
+    };
+    let connections = specs.map_err(ConfigError::Invalid).map(|specs| {
+        specs
+            .into_iter()
+            .map(|(spec, carried)| VenueConnection {
+                spec,
+                instruments: carried.to_vec(),
+            })
+            .collect()
+    });
+    Some(connections)
+}
+
 /// The most markets on one connection of a venue. A venue that refuses more
 /// channels than a limit gets its markets split over several connections.
 const fn markets_per_connection(venue: Venue, market: MarketKind) -> usize {
     match (venue, market) {
-        (Venue::Bitfinex, _) => bitfinex::MARKETS_PER_CONNECTION,
         (Venue::Bitstamp, _) => bitstamp::MARKETS_PER_CONNECTION,
         (Venue::Bitget, MarketKind::Spot) => bitget::SPOT_MARKETS_PER_CONNECTION,
         (Venue::Bitget, _) => bitget::FUTURES_MARKETS_PER_CONNECTION,
@@ -447,12 +478,6 @@ fn venue_connection(
     // an `as` cast per arm would do the same but reads as a reinterpretation.
     type Connection = (String, Vec<String>, Option<(Duration, String)>, DecodeFn);
     let (url, subscribe, keepalive, decode): Connection = match venue {
-        Venue::Bybit => (
-            bybit::url(market).to_owned(),
-            bybit::subscribe_frames(with_depth(), market, VENUE_CHUNK),
-            Some((bybit::KEEPALIVE, bybit::KEEPALIVE_PAYLOAD.to_owned())),
-            bybit::decode,
-        ),
         Venue::Okx => (
             okx::URL.to_owned(),
             okx::subscribe_frames(with_depth(), VENUE_CHUNK),
@@ -481,12 +506,6 @@ fn venue_connection(
             vec![kraken_futures::subscribe_frame(symbols())],
             None,
             kraken_futures::decode,
-        ),
-        Venue::Kraken => (
-            kraken::URL.to_owned(),
-            kraken::subscribe_frames(with_depth()),
-            None,
-            kraken::decode,
         ),
         // Deribit is a derivatives venue; its spot book is not worth pricing from.
         Venue::Deribit if !market.is_perp() => {
@@ -545,12 +564,6 @@ fn venue_connection(
             kucoin::spot_frames(with_depth()),
             Some((kucoin::KEEPALIVE_EVERY, kucoin::KEEPALIVE.to_owned())),
             kucoin::decode_spot,
-        ),
-        Venue::Bitfinex => (
-            bitfinex::URL.to_owned(),
-            bitfinex::subscribe_frames(with_depth(), market.is_perp()),
-            Some((bitfinex::KEEPALIVE_EVERY, bitfinex::KEEPALIVE.to_owned())),
-            bitfinex::decode,
         ),
         // Bitstamp's perpetuals serve EU investors only, and their mark is not on the socket.
         Venue::Bitstamp if market.is_perp() => {
@@ -643,7 +656,7 @@ fn venue_connection(
             // Coinbase's `ticker` moves only on a trade: its silence is a quiet coin.
             resubscribe_after: (venue != Venue::Coinbase).then_some(VENUE_RESUBSCRIBE_AFTER),
             max_session: VENUE_MAX_SESSION,
-            decode,
+            decode: Decoder::Venue(decode),
         },
         instruments: instruments.to_vec(),
     })

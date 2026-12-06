@@ -46,12 +46,51 @@ pub struct VenueSpec {
     /// different protocols on different markets. Kraken's v2 spot feed and
     /// Kraken Futures share a venue and a brand and nothing else — different
     /// host, different envelope, different field names.
-    pub decode: DecodeFn,
+    pub decode: Decoder,
 }
 
 /// Decodes one venue's payloads.
 pub type DecodeFn =
     fn(&[u8], &InstrumentMap, &mut Books, u64, &mut Vec<Observation>) -> Result<(), DecodeError>;
+
+/// How a connection decodes, while the venues move to their `venues` crates one at a time.
+#[derive(Clone, Copy)]
+pub enum Decoder {
+    /// A decoder of this crate.
+    Venue(DecodeFn),
+    /// A venue's public stream, as [`StreamHandler::boxed`](super::StreamHandler::boxed) gives it.
+    Stream(fn(InstrumentMap) -> Box<dyn MessageHandler>),
+}
+
+impl Decoder {
+    /// The handler of one connection.
+    #[must_use]
+    pub fn handler(self, map: InstrumentMap) -> Box<dyn MessageHandler> {
+        match self {
+            Self::Venue(decode) => Box::new(VenueHandler::new(map, decode)),
+            Self::Stream(handler) => handler(map),
+        }
+    }
+}
+
+impl MessageHandler for Box<dyn MessageHandler> {
+    fn on_payload(
+        &mut self,
+        payload: &[u8],
+        local_recv_ns: u64,
+        out: &mut Vec<Observation>,
+    ) -> Result<(), DecodeError> {
+        (**self).on_payload(payload, local_recv_ns, out)
+    }
+
+    fn on_connect(&mut self) {
+        (**self).on_connect();
+    }
+
+    fn subscribed(&self) -> Vec<(InstrumentId, Option<ObsKind>)> {
+        (**self).subscribed()
+    }
+}
 
 /// A handler that dispatches to a venue's decode function, and keeps the
 /// connection's local books.
@@ -100,7 +139,7 @@ impl MessageHandler for VenueHandler {
     }
 }
 
-/// A venue adapter built from a [`VenueSpec`] and a decode function.
+/// A venue adapter built from one [`VenueSpec`] for each connection.
 pub struct VenueAdapter<C> {
     specs: Vec<(VenueSpec, InstrumentMap, VenueHealth)>,
     connector: C,
@@ -202,7 +241,7 @@ impl<C: Connector + Clone + 'static> ExchangeAdapter for VenueAdapter<C> {
             let session = Session::new(
                 session_config(spec, self.venue),
                 self.connector.clone(),
-                VenueHandler::new(map.clone(), spec.decode),
+                spec.decode.handler(map.clone()),
                 self.clock.clone(),
             )
             .with_health(health.clone());
@@ -237,7 +276,7 @@ mod tests {
             idle_timeout: Duration::from_secs(30),
             resubscribe_after: None,
             max_session: Duration::from_secs(3_600),
-            decode,
+            decode: Decoder::Venue(decode),
         }
     }
 
