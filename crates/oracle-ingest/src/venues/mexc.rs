@@ -21,7 +21,7 @@
 
 use std::time::Duration;
 
-use oracle_types::{Fixed, ObsKind, Observation};
+use oracle_types::{Fixed, FundingBasis, ObsKind, Observation, OpenInterestUnit};
 use prost::Message as _;
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -31,7 +31,7 @@ use crate::clock::millis_to_nanos;
 use crate::instrument::InstrumentEntry;
 use crate::{DecodeError, InstrumentMap};
 
-use super::{base_units, book_top, decimal, decimal_literal, interval_funding, observation, parse};
+use super::{base_units, book_top, decimal, decimal_literal, funding, observation, parse};
 
 pub use super::mexc_connect::{FUTURES_URL, futures_url};
 
@@ -463,17 +463,29 @@ pub fn decode_futures(
                 let contracts = decimal_literal("holdVol", contracts)?;
                 state.open_interest = Some(base_units(contracts, entry.contract_size));
             }
-            out.extend(interval_funding(entry, state, local_recv_ns));
+            out.extend(funding(
+                entry,
+                state,
+                FundingBasis::Interval,
+                OpenInterestUnit::Base,
+                local_recv_ns,
+            ));
             Ok(())
         }
         "push.funding.rate" => {
-            let funding: FundingPush<'_> = parse(data)?;
+            let push: FundingPush<'_> = parse(data)?;
             let state = books.funding(&entry.instrument);
-            state.rate = Some(decimal_literal("rate", funding.rate)?);
-            if let Some(next) = funding.next_settle_time {
+            state.rate = Some(decimal_literal("rate", push.rate)?);
+            if let Some(next) = push.next_settle_time {
                 state.next_funding_time_ns = Some(millis_to_nanos(next));
             }
-            out.extend(interval_funding(entry, state, local_recv_ns));
+            out.extend(funding(
+                entry,
+                state,
+                FundingBasis::Interval,
+                OpenInterestUnit::Base,
+                local_recv_ns,
+            ));
             Ok(())
         }
         other => Err(DecodeError::UnhandledStream(other.to_owned())),
@@ -522,7 +534,13 @@ fn rest(
         }
         other => return Err(DecodeError::UnhandledStream(other.to_owned())),
     }
-    out.extend(interval_funding(entry, state, local_recv_ns));
+    out.extend(funding(
+        entry,
+        state,
+        FundingBasis::Interval,
+        OpenInterestUnit::Base,
+        local_recv_ns,
+    ));
     Ok(())
 }
 

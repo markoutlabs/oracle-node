@@ -1,9 +1,13 @@
 use std::time::Duration;
 
+use markout_venue_bitstamp::public_stream as bitstamp;
+use markout_venue_coinbase::public_stream as coinbase;
+use markout_venue_dydx::public_stream as dydx;
+use markout_venue_gate::public_stream as gate;
+use markout_venue_lighter::public_stream as lighter;
+use markout_venue_okx::public_stream as okx;
 use oracle_ingest::binance::BinanceConfig;
-use oracle_ingest::venues::{
-    VenueSpec, bitget, bitstamp, coinbase, dydx, gate, kucoin, lighter, toobit,
-};
+use oracle_ingest::venues::{VenueSpec, kucoin, toobit};
 use oracle_types::{MarketKind, ObsKind, PRICE_HEARTBEAT, SLOW_HEARTBEAT, Venue};
 
 use super::*;
@@ -82,12 +86,8 @@ fn no_network_okx_instrument_is_an_x_perp() {
         .collect();
     assert!(instruments.len() > 100, "{} instruments", instruments.len());
     for id in instruments {
-        assert!(!oracle_ingest::venues::okx::is_x_perp(id), "{id}");
-        assert_eq!(
-            oracle_ingest::venues::okx::pays_funding(id),
-            oracle_ingest::venues::okx::is_swap(id),
-            "{id}"
-        );
+        assert!(!okx::is_x_perp(id), "{id}");
+        assert_eq!(okx::pays_funding(id), okx::is_swap(id), "{id}");
     }
 }
 
@@ -722,7 +722,7 @@ fn bitget_splits_spot_and_perpetuals_and_takes_coin_margined_ones() {
         ]
     );
     for connection in connections {
-        assert_eq!(connection.spec.url, bitget::URL);
+        assert_eq!(connection.spec.url, "wss://ws.bitget.com/v3/ws/public");
         assert_eq!(connection.spec.subscribe.len(), 1);
     }
 }

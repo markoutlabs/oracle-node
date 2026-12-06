@@ -13,22 +13,12 @@
 //! same session runs on those reads.
 
 pub mod adapter;
-pub mod bitget;
-pub mod bitstamp;
-pub mod coinbase;
 #[cfg(test)]
 mod conformance;
-pub mod deribit;
-pub mod dydx;
-pub mod gate;
-pub mod hyperliquid;
-pub mod kraken_futures;
 pub mod kucoin;
 pub mod kucoin_connect;
-pub mod lighter;
 pub mod mexc;
 pub mod mexc_connect;
-pub mod okx;
 pub mod rest_frames;
 pub mod stream;
 pub mod toobit;
@@ -55,11 +45,7 @@ pub(crate) fn moving_kinds(venue: Venue, entry: &InstrumentEntry) -> Vec<ObsKind
     // others send a market its book in place of its top.
     let top_and_depth = matches!(
         (venue, perp),
-        (
-            Venue::Okx | Venue::Kraken | Venue::Deribit | Venue::Hyperliquid,
-            _
-        ) | (Venue::Mexc, false)
-            | (Venue::Kucoin, _)
+        (Venue::Kraken | Venue::Deribit, _) | (Venue::Mexc, false) | (Venue::Kucoin, _)
     );
     let mut kinds = match (top_and_depth, entry.depth) {
         (true, true) => vec![ObsKind::BookTop, ObsKind::Depth],
@@ -67,7 +53,7 @@ pub(crate) fn moving_kinds(venue: Venue, entry: &InstrumentEntry) -> Vec<ObsKind
         (_, false) => vec![ObsKind::BookTop],
     };
     let marks: &[ObsKind] = match venue {
-        Venue::Okx | Venue::Dydx => &[ObsKind::MarkPrice],
+        Venue::Dydx => &[ObsKind::MarkPrice],
         Venue::Coinbase | Venue::Bitstamp | Venue::Toobit => &[],
         _ => &[ObsKind::MarkPrice, ObsKind::IndexPrice],
     };
@@ -123,22 +109,6 @@ pub(crate) fn base_units(size: Fixed, contract_size: Option<Fixed>) -> Fixed {
         .unwrap_or(size)
 }
 
-/// Converts an order size to base units.
-///
-/// On an inverse contract the amount is quote-currency notional, so dividing by
-/// the price recovers base units and puts an inverse perpetual on the same
-/// footing as every other market. Returns `None` rather than a wrong number if the division cannot
-/// be represented.
-pub(crate) fn to_base_units(amount: Fixed, price: Fixed, inverse: bool) -> Option<Fixed> {
-    if !inverse {
-        return Some(amount);
-    }
-    if !price.is_positive() {
-        return None;
-    }
-    amount.checked_div(price)
-}
-
 /// A best bid and ask, then their sizes; `None` when a side is absent.
 pub(crate) type Top = Option<((Fixed, Fixed), (Fixed, Fixed))>;
 
@@ -172,22 +142,23 @@ pub(crate) fn book_top(
     })
 }
 
-/// The funding state of a venue that pays over its own interval, once a rate
-/// is known. The open interest is in coins.
-pub(crate) fn interval_funding(
+/// The funding state of an instrument once a rate is known: the rate over `basis`, and the
+/// open interest in `unit`.
+pub(crate) fn funding(
     entry: &InstrumentEntry,
     state: &LastFunding,
+    basis: FundingBasis,
+    unit: OpenInterestUnit,
     local_recv_ns: u64,
 ) -> Option<Observation> {
     let rate = state.rate?;
     let info = FundingInfo {
+        predicted: state.predicted,
         interval_ns: state.interval_ns,
         next_funding_time_ns: state.next_funding_time_ns,
         settled: state.settled,
-        open_interest: state
-            .open_interest
-            .map(|coins| (coins, OpenInterestUnit::Base)),
-        ..FundingInfo::new(FundingBasis::Interval)
+        open_interest: state.open_interest.map(|amount| (amount, unit)),
+        ..FundingInfo::new(basis)
     };
     Some(Observation {
         funding: Some(Arc::new(info)),
@@ -226,26 +197,11 @@ pub(crate) fn decimal_literal(
     decimal(field, raw.get().trim_matches('"'))
 }
 
-/// Converts an RFC 3339 timestamp to unix nanoseconds.
-///
-/// Coinbase stamps `2026-08-07T16:00:00.123456Z`. The only consumer is a
-/// diagnostic field: staleness is measured with our own clock, never the
-/// venue's.
-///
-/// Returns `None` for anything that is not RFC 3339 or is before the epoch,
-/// which is the right outcome — a wrong timestamp in a lag metric is worse than
-/// a missing one.
-pub(crate) fn rfc3339_to_unix_nanos(text: &str) -> Option<u64> {
-    let parsed =
-        time::OffsetDateTime::parse(text, &time::format_description::well_known::Rfc3339).ok()?;
-    u64::try_from(parsed.unix_timestamp_nanos()).ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::InstrumentMap;
-    use crate::testing::instrument;
+    use crate::testing::{fixed, instrument};
     use oracle_types::MarketKind;
 
     fn kinds_of(venue: Venue, market: MarketKind, depth: bool) -> Vec<ObsKind> {
@@ -260,10 +216,6 @@ mod tests {
     fn each_venue_expects_the_moving_values_it_subscribes_to() {
         use ObsKind::{BookTop, Depth, IndexPrice, MarkPrice};
         let perp = MarketKind::LinearPerp;
-        assert_eq!(
-            kinds_of(Venue::Okx, perp, true),
-            [BookTop, Depth, MarkPrice]
-        );
         assert_eq!(kinds_of(Venue::Gate, MarketKind::Spot, true), [Depth]);
         assert_eq!(kinds_of(Venue::Gate, MarketKind::Spot, false), [BookTop]);
         assert_eq!(
@@ -276,70 +228,11 @@ mod tests {
         assert_eq!(kinds_of(Venue::Toobit, MarketKind::Spot, false), [BookTop]);
     }
 
+    /// 50 contracts of 0.01 BTC are half a bitcoin.
     #[test]
-    fn rfc3339_parses_the_shapes_coinbase_sends() {
-        // The epoch itself.
-        assert_eq!(rfc3339_to_unix_nanos("1970-01-01T00:00:00Z"), Some(0));
-        // A whole second, cross-checked against a known unix timestamp.
-        assert_eq!(
-            rfc3339_to_unix_nanos("2026-08-07T00:00:00Z"),
-            Some(1_786_060_800 * 1_000_000_000)
-        );
-        // Microsecond precision, as Coinbase actually stamps it.
-        assert_eq!(
-            rfc3339_to_unix_nanos("2026-08-07T00:00:00.123456Z"),
-            Some(1_786_060_800 * 1_000_000_000 + 123_456_000)
-        );
-        // Millisecond precision.
-        assert_eq!(
-            rfc3339_to_unix_nanos("2026-08-07T00:00:00.5Z"),
-            Some(1_786_060_800 * 1_000_000_000 + 500_000_000)
-        );
-    }
-
-    #[test]
-    fn rfc3339_handles_leap_years_and_month_boundaries() {
-        // 2024 is a leap year; 29 February must exist.
-        let leap = rfc3339_to_unix_nanos("2024-02-29T00:00:00Z").expect("valid date");
-        let march = rfc3339_to_unix_nanos("2024-03-01T00:00:00Z").expect("valid date");
-        assert_eq!(march - leap, 86_400 * 1_000_000_000);
-
-        // 2100 is not a leap year, which the naive rule gets wrong.
-        let feb28 = rfc3339_to_unix_nanos("2100-02-28T00:00:00Z").expect("valid date");
-        let mar01 = rfc3339_to_unix_nanos("2100-03-01T00:00:00Z").expect("valid date");
-        assert_eq!(mar01 - feb28, 86_400 * 1_000_000_000);
-    }
-
-    #[test]
-    fn rfc3339_refuses_what_it_cannot_read() {
-        // A wrong timestamp in a lag metric is worse than a missing one.
-        for bad in [
-            "",
-            "not a timestamp",
-            "2026-08-07",
-            "2026/08/07T00:00:00Z",
-            "2026-13-01T00:00:00Z",
-            "2026-08-00T00:00:00Z",
-            "2026-02-31T00:00:00Z",
-            "2026-08-07T25:00:00Z",
-            "2026-08-07T00:00:00Zjunk",
-            "1969-12-31T23:59:59Z",
-        ] {
-            assert_eq!(rfc3339_to_unix_nanos(bad), None, "should refuse {bad:?}");
-        }
-    }
-
-    #[test]
-    fn rfc3339_applies_utc_offsets() {
-        let utc = rfc3339_to_unix_nanos("2026-08-07T00:00:00Z").expect("valid");
-        assert_eq!(
-            rfc3339_to_unix_nanos("2026-08-07T02:00:00+02:00"),
-            Some(utc)
-        );
-        assert_eq!(
-            rfc3339_to_unix_nanos("2026-08-06T19:30:00-04:30"),
-            Some(utc)
-        );
+    fn swap_sizes_become_base_units() {
+        assert_eq!(base_units(fixed("50"), Some(fixed("0.01"))), fixed("0.5"));
+        assert_eq!(base_units(fixed("50"), None), fixed("50"));
     }
 
     #[test]

@@ -22,7 +22,7 @@
 
 use std::time::Duration;
 
-use oracle_types::{ObsKind, Observation};
+use oracle_types::{FundingBasis, ObsKind, Observation, OpenInterestUnit};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
@@ -31,9 +31,7 @@ use crate::clock::millis_to_nanos;
 use crate::instrument::InstrumentEntry;
 use crate::{DecodeError, InstrumentMap};
 
-use super::{
-    base_units, book_top, decimal, decimal_literal, integer, interval_funding, observation, parse,
-};
+use super::{base_units, book_top, decimal, decimal_literal, funding, integer, observation, parse};
 
 pub use super::kucoin_connect::{FUTURES_TOKEN, SPOT_TOKEN, futures_url};
 
@@ -394,9 +392,11 @@ pub fn decode_futures(
             let rate: FundingRate<'_> = parse(data)?;
             books.funding(&entry.instrument).rate =
                 Some(decimal_literal("fundingRate", rate.funding_rate)?);
-            out.extend(interval_funding(
+            out.extend(funding(
                 entry,
                 books.funding(&entry.instrument),
+                FundingBasis::Interval,
+                OpenInterestUnit::Base,
                 local_recv_ns,
             ));
             Ok(())
@@ -414,7 +414,13 @@ pub fn decode_futures(
                 )),
                 None => None,
             };
-            out.extend(interval_funding(entry, state, local_recv_ns));
+            out.extend(funding(
+                entry,
+                state,
+                FundingBasis::Interval,
+                OpenInterestUnit::Base,
+                local_recv_ns,
+            ));
             Ok(())
         }
         ("/rest", "contract") => {
@@ -424,9 +430,11 @@ pub fn decode_futures(
                 books.funding(&entry.instrument).open_interest =
                     Some(base_units(contracts, entry.contract_size));
             }
-            out.extend(interval_funding(
+            out.extend(funding(
                 entry,
                 books.funding(&entry.instrument),
+                FundingBasis::Interval,
+                OpenInterestUnit::Base,
                 local_recv_ns,
             ));
             Ok(())

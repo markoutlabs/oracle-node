@@ -289,8 +289,8 @@ pub enum Continuity {
     UpdateId,
     /// Each message carries a number one above the last (`next_id`).
     NextSequence,
-    /// The connection numbers every message, so the proof is
-    /// [`BookKeeper::next_message`] and a book needs no id of its own.
+    /// The connection numbers every message and the venue's decode checks the
+    /// numbers, so a book needs no id of its own.
     Connection,
     /// Only the checksum of [`BookRule::checksum`] proves the book: it comes
     /// with each update, or now and then apart from them.
@@ -471,33 +471,12 @@ impl Kept {
 #[derive(Clone, Debug, Default)]
 pub struct BookKeeper {
     books: HashMap<Arc<str>, Kept>,
-    /// The number of the last message, on a venue that numbers every message.
-    sequence: Option<u64>,
 }
 
 impl BookKeeper {
     /// Drops every book, so nothing from before a gap survives it.
     pub fn clear(&mut self) {
         self.books.clear();
-        self.sequence = None;
-    }
-
-    /// Checks the number of a message, on a venue that numbers every message
-    /// on the connection ([`Continuity::Connection`]).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DecodeError::Resync`] when the number skips.
-    pub fn next_message(&mut self, sequence: u64) -> Result<(), DecodeError> {
-        if let Some(last) = self.sequence
-            && last.checked_add(1) != Some(sequence)
-        {
-            return Err(DecodeError::Resync(format!(
-                "message {sequence} does not follow {last}"
-            )));
-        }
-        self.sequence = Some(sequence);
-        Ok(())
     }
 
     /// Proves and applies one book message as the venue's parser gave it, then
@@ -1016,17 +995,6 @@ mod tests {
         };
         assert!(Arc::ptr_eq(&depth_of(0), &depth_of(1)), "below the top");
         assert!(!Arc::ptr_eq(&depth_of(1), &depth_of(2)), "at the top");
-    }
-
-    #[test]
-    fn a_skipped_message_number_resyncs() {
-        let mut keeper = BookKeeper::default();
-        assert!(keeper.next_message(7).is_ok());
-        assert!(keeper.next_message(8).is_ok());
-        assert!(matches!(
-            keeper.next_message(10),
-            Err(DecodeError::Resync(_))
-        ));
     }
 
     /// A full-book venue, or a broken one, cannot grow a side without bound.

@@ -6,12 +6,16 @@
 //! and the errors that name an instrument.
 
 use markout_venues_stream::{
-    self as stream, Kind, Market, Msg, Num, PublicStream, Slot, StreamError,
+    self as stream, Amount, Basis, Fields, Kind, Market, Msg, Num, PublicStream, SizeUnit, Slot,
+    StreamError,
 };
-use oracle_types::{Fixed, InstrumentId, MarketKind, ObsKind, Observation, Venue};
+use oracle_types::{
+    Fixed, FundingBasis, InstrumentId, MarketKind, ObsKind, Observation, OpenInterestUnit, Venue,
+};
 
-use super::{Decoder, VenueSpec, book_top, interval_funding, observation};
+use super::{Decoder, VenueSpec, base_units, book_top, funding, observation};
 use crate::book::{self, Books, Halts};
+use crate::instrument::InstrumentEntry;
 use crate::session::MessageHandler;
 use crate::{DecodeError, InstrumentMap, InstrumentSpec};
 
@@ -32,6 +36,16 @@ impl Num for Number {
 
     fn checked_sub(self, rhs: Self) -> Option<Self> {
         self.0.checked_sub(rhs.0).map(Self)
+    }
+
+    fn checked_div(self, rhs: Self) -> Option<Self> {
+        self.0.checked_div(rhs.0).map(Self)
+    }
+}
+
+impl std::fmt::Display for Number {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
     }
 }
 
@@ -130,7 +144,14 @@ impl<P: PublicStream> MessageHandler for StreamHandler<P> {
         out: &mut Vec<Observation>,
     ) -> Result<(), DecodeError> {
         let mut messages = Vec::new();
-        let decoded = P::decode::<Number>(payload, local_recv_ns, &mut self.state, &mut messages);
+        let market = stream_market(self.map.market());
+        let decoded = P::decode::<Number>(
+            payload,
+            market,
+            local_recv_ns,
+            &mut self.state,
+            &mut messages,
+        );
         emit(
             messages,
             decoded,
@@ -162,7 +183,7 @@ impl<P: PublicStream> MessageHandler for StreamHandler<P> {
 ///
 /// A message of a symbol that the map does not hold is skipped, but a frame of one
 /// market's channel is then unknown as a whole. A frame of quotes and trades that gives no
-/// observation is a control message; a book frame is not.
+/// observation is a control message; a book frame, or a channel alone, is not.
 fn emit(
     messages: Vec<Msg<'_, Number>>,
     decoded: Result<(), StreamError>,
@@ -175,16 +196,17 @@ fn emit(
     let mut quotes = false;
     let mut halts = Halts::default();
     // A trade, mark or index price of a tracked symbol.
-    let push_price = |out: &mut Vec<Observation>, symbol, kind, price: Number, time_ns| {
+    let push_price = |out: &mut Vec<Observation>, symbol, kind, price: Number, time_ns, seq| {
         if let Some(entry) = map.lookup(symbol) {
             out.push(Observation {
                 exchange_time_ns: time_ns,
+                seq,
                 ..observation(entry, kind, price.0, local_recv_ns)
             });
         }
     };
     for message in messages {
-        quotes |= !matches!(message, Msg::Book { .. });
+        quotes |= !matches!(message, Msg::Book { .. } | Msg::Channel { .. });
         match message {
             Msg::Channel { symbol } => {
                 if map.lookup(symbol).is_none() {
@@ -195,6 +217,7 @@ fn emit(
                 symbol,
                 slot,
                 rule,
+                unit,
                 book,
             } => {
                 let Some(entry) = map.lookup(symbol) else {
@@ -204,7 +227,9 @@ fn emit(
                     Slot::Depth => &mut books.keeper,
                     Slot::Top => &mut books.tops,
                 };
-                let parsed = book.map(book_msg).map_err(DecodeError::from);
+                let parsed = book
+                    .map(|message| book_msg(message, unit, entry))
+                    .map_err(DecodeError::from);
                 let applied = keeper.apply(book_rule(rule), entry, parsed, local_recv_ns, out);
                 halts.absorb(&entry.instrument, applied)?;
             }
@@ -224,13 +249,15 @@ fn emit(
                 symbol,
                 bid,
                 ask,
+                unit,
                 time_ns,
             } => {
                 let Some(entry) = map.lookup(symbol) else {
                     continue;
                 };
                 let top = bid.zip(ask).map(|((bid, bid_qty), (ask, ask_qty))| {
-                    ((bid.0, ask.0), (bid_qty.0, ask_qty.0))
+                    let coins = |qty: Number| coins(qty.0, unit, entry);
+                    ((bid.0, ask.0), (coins(bid_qty), coins(ask_qty)))
                 });
                 let quote =
                     book_top(entry, || Ok(top), time_ns, local_recv_ns).map(|top| out.push(top));
@@ -240,34 +267,49 @@ fn emit(
                 symbol,
                 price,
                 time_ns,
-            } => push_price(out, symbol, ObsKind::Trade, price, time_ns),
+                seq,
+            } => push_price(out, symbol, ObsKind::Trade, price, time_ns, seq),
             Msg::Mark {
                 symbol,
                 price,
                 time_ns,
-            } => push_price(out, symbol, ObsKind::MarkPrice, price, time_ns),
+            } => push_price(out, symbol, ObsKind::MarkPrice, price, time_ns, None),
             Msg::Index {
                 symbol,
                 price,
                 time_ns,
-            } => push_price(out, symbol, ObsKind::IndexPrice, price, time_ns),
+            } => push_price(out, symbol, ObsKind::IndexPrice, price, time_ns, None),
             Msg::Funding {
                 symbol,
-                funding,
-                whole,
+                funding: message,
+                fields,
                 time_ns,
             } => {
                 let Some(entry) = map.lookup(symbol) else {
                     continue;
                 };
+                let (basis, amount) = match fields {
+                    Fields::Whole {
+                        basis,
+                        open_interest,
+                    } => (funding_basis(basis), open_interest),
+                    Fields::Stats { open_interest } => (FundingBasis::Interval, open_interest),
+                    _ => (FundingBasis::Interval, Amount::Coins),
+                };
+                let (message, unit) = open_interest_in(message, amount, entry);
                 let last = books.funding(&entry.instrument);
-                if merge_funding(last, &funding, whole)
-                    && let Some(funding) = interval_funding(entry, last, local_recv_ns)
+                if merge_funding(last, &message, fields)
+                    && let Some(rate) = funding(entry, last, basis, unit, local_recv_ns)
                 {
                     out.push(Observation {
                         exchange_time_ns: time_ns,
-                        ..funding
+                        ..rate
                     });
+                }
+            }
+            Msg::Suspended { symbol } => {
+                if let Some(entry) = map.lookup(symbol) {
+                    return Err(DecodeError::Suspended(entry.instrument.clone()));
                 }
             }
             Msg::Unparsed {
@@ -282,7 +324,7 @@ fn emit(
                 // A book or a quote that did not read stops its last value too.
                 return Err(match kind {
                     Kind::BookTop | Kind::Depth => DecodeError::lost(&entry.instrument, error),
-                    Kind::Trade | Kind::Mark | Kind::Index => error,
+                    Kind::Trade | Kind::Mark | Kind::Index | Kind::Funding => error,
                 });
             }
         }
@@ -297,59 +339,126 @@ fn emit(
 }
 
 /// Merges a funding message into the last fields of its instrument, and says whether it
-/// goes out. A whole message repeats each second, so it goes out only when its rate or its
-/// open interest changed. A delta goes out when it carries any field.
+/// goes out. A repeated or a moved message goes out only when its rate or its open interest
+/// changed, stats when any field changed, a ticker with the next rate, a whole message always,
+/// and any other at each field that it carries.
 fn merge_funding(
     last: &mut book::LastFunding,
     funding: &stream::Funding<Number>,
-    whole: bool,
+    fields: Fields,
 ) -> bool {
     let rate = funding.rate.map(|rate| rate.0);
+    let predicted = funding.predicted.map(|rate| rate.0);
     let open_interest = funding.open_interest.map(|coins| coins.0);
     let settled = funding.settled.map(|(rate, at)| (rate.0, at));
-    if whole {
-        let changed = last.update(rate, open_interest);
-        if changed {
+    match fields {
+        Fields::Repeated => {
+            let changed = last.update(rate, open_interest);
+            if changed {
+                last.predicted = predicted;
+                last.interval_ns = funding.interval_ns;
+                last.next_funding_time_ns = funding.next_time_ns;
+                last.settled = settled;
+            }
+            changed
+        }
+        Fields::Stats { .. } => {
+            let next = book::LastFunding {
+                rate,
+                interval_ns: funding.interval_ns,
+                next_funding_time_ns: funding.next_time_ns,
+                predicted,
+                settled,
+                open_interest,
+            };
+            let changed = *last != next;
+            *last = next;
+            changed
+        }
+        // The open interest comes apart, so it stays.
+        Fields::Rate => {
+            last.rate = rate;
+            last.predicted = predicted;
             last.interval_ns = funding.interval_ns;
             last.next_funding_time_ns = funding.next_time_ns;
             last.settled = settled;
+            true
         }
-        return changed;
+        // Every field comes, so none of the last ones stays.
+        Fields::Whole { .. } => {
+            *last = book::LastFunding {
+                rate,
+                interval_ns: funding.interval_ns,
+                next_funding_time_ns: funding.next_time_ns,
+                predicted,
+                settled,
+                open_interest,
+            };
+            true
+        }
+        // An absent field did not change, and the rest follow a move of the rate or the open
+        // interest.
+        Fields::Moved => {
+            let changed = last.update(rate.or(last.rate), open_interest.or(last.open_interest));
+            if changed {
+                last.predicted = predicted.or(last.predicted);
+                last.interval_ns = funding.interval_ns.or(last.interval_ns);
+                last.next_funding_time_ns = funding.next_time_ns.or(last.next_funding_time_ns);
+                last.settled = settled.or(last.settled);
+            }
+            changed
+        }
+        // An absent field did not change.
+        Fields::Changed | Fields::Ticker => {
+            last.rate = rate.or(last.rate);
+            last.predicted = predicted.or(last.predicted);
+            last.interval_ns = funding.interval_ns.or(last.interval_ns);
+            last.next_funding_time_ns = funding.next_time_ns.or(last.next_funding_time_ns);
+            last.settled = settled.or(last.settled);
+            last.open_interest = open_interest.or(last.open_interest);
+            fields == Fields::Changed
+                && (rate.is_some()
+                    || predicted.is_some()
+                    || funding.interval_ns.is_some()
+                    || funding.next_time_ns.is_some()
+                    || settled.is_some()
+                    || open_interest.is_some())
+        }
     }
-    // An absent field did not change.
-    last.rate = rate.or(last.rate);
-    last.interval_ns = funding.interval_ns.or(last.interval_ns);
-    last.next_funding_time_ns = funding.next_time_ns.or(last.next_funding_time_ns);
-    last.settled = settled.or(last.settled);
-    last.open_interest = open_interest.or(last.open_interest);
-    rate.is_some()
-        || funding.interval_ns.is_some()
-        || funding.next_time_ns.is_some()
-        || settled.is_some()
-        || open_interest.is_some()
 }
 
-fn book_msg(message: stream::BookMsg<'_, Number>) -> book::BookMsg<'_> {
+/// A size in coins: a size in contracts takes the instrument's contract size, where it has one.
+fn coins(qty: Fixed, unit: SizeUnit, entry: &InstrumentEntry) -> Fixed {
+    match unit {
+        SizeUnit::Base => qty,
+        SizeUnit::Contracts => base_units(qty, entry.contract_size),
+    }
+}
+
+fn book_msg<'a>(
+    message: stream::BookMsg<'a, Number>,
+    unit: SizeUnit,
+    entry: &InstrumentEntry,
+) -> book::BookMsg<'a> {
+    let changes = |changes: Vec<stream::Change<'a, Number>>| {
+        changes
+            .into_iter()
+            .map(|change| book::Change {
+                price: change.price.0,
+                qty: coins(change.qty.0, unit, entry),
+                text: change.text,
+            })
+            .collect()
+    };
     book::BookMsg {
         snapshot: message.snapshot,
+        prev_id: message.prev_id,
         next_id: message.next_id,
         checksum: message.checksum,
         time: message.time_ns,
         bids: changes(message.bids),
         asks: changes(message.asks),
-        ..book::BookMsg::default()
     }
-}
-
-fn changes(changes: Vec<stream::Change<'_, Number>>) -> Vec<book::Change<'_>> {
-    changes
-        .into_iter()
-        .map(|change| book::Change {
-            price: change.price.0,
-            qty: change.qty.0,
-            text: change.text,
-        })
-        .collect()
 }
 
 fn book_rule(rule: stream::BookRule) -> book::BookRule {
@@ -367,6 +476,10 @@ const fn continuity(continuity: stream::Continuity) -> book::Continuity {
     match continuity {
         stream::Continuity::Checksum => book::Continuity::Checksum,
         stream::Continuity::NextSequence => book::Continuity::NextSequence,
+        stream::Continuity::Connection => book::Continuity::Connection,
+        stream::Continuity::UpdateId => book::Continuity::UpdateId,
+        stream::Continuity::WholeBook => book::Continuity::WholeBook,
+        stream::Continuity::Unproved => book::Continuity::Unproved,
     }
 }
 
@@ -378,6 +491,34 @@ const fn stream_market(market: MarketKind) -> Market {
     }
 }
 
+/// The funding with its open interest in the unit that the node states: contracts become coins
+/// where the instrument has a contract size.
+fn open_interest_in(
+    mut funding: stream::Funding<Number>,
+    amount: Amount,
+    entry: &InstrumentEntry,
+) -> (stream::Funding<Number>, OpenInterestUnit) {
+    let unit = match (amount, entry.contract_size) {
+        (Amount::Coins, _) => OpenInterestUnit::Base,
+        (Amount::Contracts, Some(contract)) => {
+            funding.open_interest = funding
+                .open_interest
+                .map(|contracts| Number(base_units(contracts.0, Some(contract))));
+            OpenInterestUnit::Base
+        }
+        (Amount::Contracts, None) => OpenInterestUnit::Contracts,
+        (Amount::Quote, _) => OpenInterestUnit::Quote,
+    };
+    (funding, unit)
+}
+
+const fn funding_basis(basis: Basis) -> FundingBasis {
+    match basis {
+        Basis::Interval => FundingBasis::Interval,
+        Basis::EightHours => FundingBasis::EightHours,
+    }
+}
+
 const fn obs_kind(kind: Kind) -> ObsKind {
     match kind {
         Kind::BookTop => ObsKind::BookTop,
@@ -385,6 +526,7 @@ const fn obs_kind(kind: Kind) -> ObsKind {
         Kind::Trade => ObsKind::Trade,
         Kind::Mark => ObsKind::MarkPrice,
         Kind::Index => ObsKind::IndexPrice,
+        Kind::Funding => ObsKind::Funding,
     }
 }
 
@@ -476,6 +618,7 @@ mod tests {
 
         fn decode<'a, N: Num>(
             _: &'a [u8],
+            _: Market,
             _: u64,
             _: &'a mut (),
             _: &mut Vec<Msg<'a, N>>,

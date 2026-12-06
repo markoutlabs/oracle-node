@@ -22,7 +22,6 @@ serde = { workspace = true }
 rustls.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
-time.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros"] }
 tokio-tungstenite = { workspace = true, features = ["connect", "rustls-tls-webpki-roots"] }
 tokio-util.workspace = true
@@ -35,8 +34,18 @@ testing = []
 [dev-dependencies]
 hex.workspace = true
 markout-venue-bitfinex = { workspace = true, features = ["recordings"] }
+markout-venue-bitget = { workspace = true, features = ["recordings"] }
+markout-venue-bitstamp = { workspace = true, features = ["recordings"] }
 markout-venue-bybit = { workspace = true, features = ["recordings"] }
+markout-venue-coinbase = { workspace = true, features = ["recordings"] }
+markout-venue-deribit = { workspace = true, features = ["recordings"] }
+markout-venue-dydx = { workspace = true, features = ["recordings"] }
+markout-venue-gate = { workspace = true, features = ["recordings"] }
+markout-venue-hyperliquid = { workspace = true, features = ["recordings"] }
 markout-venue-kraken = { workspace = true, features = ["recordings"] }
+markout-venue-kraken-futures = { workspace = true, features = ["recordings"] }
+markout-venue-lighter = { workspace = true, features = ["recordings"] }
+markout-venue-okx = { workspace = true, features = ["recordings"] }
 # The crate itself with the harness on, for its own tests.
 oracle-ingest = { path = ".", features = ["testing"] }
 oracle-types = { workspace = true }

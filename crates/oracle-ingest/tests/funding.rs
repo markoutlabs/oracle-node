@@ -2,9 +2,11 @@
 //! fixtures are live messages, captured on 2026-10-09.
 
 use markout_venue_bybit::public_stream::{Bybit, recordings};
+use markout_venue_deribit::public_stream::{Deribit, recordings as deribit};
+use markout_venue_kraken_futures::public_stream::{KrakenFutures, recordings as kraken_futures};
+use markout_venue_okx::public_stream::{Okx, recordings as okx_recordings};
 use oracle_ingest::binance::BinanceHandler;
 use oracle_ingest::testing::{Feed, fixed, instrument};
-use oracle_ingest::venues::{DecodeFn, deribit, kraken_futures, okx};
 use oracle_ingest::{DecodeError, InstrumentMap};
 use oracle_types::{
     Fixed, FundingBasis, FundingInfo, MarketKind, NANOS_PER_SEC, ObsKind, Observation,
@@ -18,11 +20,6 @@ fn fixture(name: &str) -> String {
         .join("tests/fixtures/funding")
         .join(name);
     std::fs::read_to_string(path).expect("a fixture")
-}
-
-/// One perpetual through a venue's decoder.
-fn perp(decode: DecodeFn, venue: Venue, market: MarketKind, symbol: &str) -> Feed {
-    Feed::venue(decode, venue, market, &[instrument(symbol, market)])
 }
 
 /// Binance's perpetuals of `symbols`.
@@ -144,13 +141,9 @@ fn bybit_deltas_keep_the_fields_that_did_not_change() {
 
 #[test]
 fn okx_sends_the_next_settlement_the_interval_and_the_last_settled_rate() {
-    let mut feed = perp(
-        okx::decode,
-        Venue::Okx,
-        MarketKind::LinearPerp,
-        "BTC-USDT-SWAP",
-    );
-    let (rate, info) = funding(&feed.decoded(fixture("okx-funding-rate.json")));
+    let linear = MarketKind::LinearPerp;
+    let mut feed = Feed::stream::<Okx>(Venue::Okx, linear, &[instrument("BTC-USDT-SWAP", linear)]);
+    let (rate, info) = funding(&feed.decoded(okx_recordings::FUNDING_RATE));
     // OKX sends 16 decimals; the node keeps 12.
     assert_eq!(rate, fixed("-0.000030339016"));
     assert_eq!(
@@ -168,13 +161,9 @@ fn okx_sends_the_next_settlement_the_interval_and_the_last_settled_rate() {
 
 #[test]
 fn kraken_futures_pays_every_hour_and_counts_contracts() {
-    let mut feed = perp(
-        kraken_futures::decode,
-        Venue::Kraken,
-        MarketKind::LinearPerp,
-        "PF_XBTUSD",
-    );
-    let (rate, info) = funding(&feed.decoded(fixture("kraken-futures-ticker.json")));
+    let perp = instrument("PF_XBTUSD", MarketKind::LinearPerp);
+    let mut feed = Feed::stream::<KrakenFutures>(Venue::Kraken, MarketKind::LinearPerp, &[perp]);
+    let (rate, info) = funding(&feed.decoded(kraken_futures::TICKER));
     assert_eq!(rate, fixed("0.00000742875"));
     assert_eq!(
         info,
@@ -190,13 +179,9 @@ fn kraken_futures_pays_every_hour_and_counts_contracts() {
 
 #[test]
 fn deribit_sends_an_eight_hour_rate_and_usd_open_interest() {
-    let mut feed = perp(
-        deribit::decode,
-        Venue::Deribit,
-        MarketKind::InversePerp,
-        "BTC-PERPETUAL",
-    );
-    let (rate, info) = funding(&feed.decoded(fixture("deribit-ticker.json")));
+    let perp = instrument("BTC-PERPETUAL", MarketKind::InversePerp);
+    let mut feed = Feed::stream::<Deribit>(Venue::Deribit, MarketKind::InversePerp, &[perp]);
+    let (rate, info) = funding(&feed.decoded(deribit::TICKER));
     assert_eq!(rate, fixed("0.00010846"));
     assert_eq!(
         info,
@@ -264,33 +249,17 @@ fn a_binance_usdc_perpetual_is_its_own_market_with_its_own_interval() {
 }
 
 /// An OKX X-Perp (`instType` `FUTURES`, `ruleType` `xperp`) sends the messages of a swap. The
-/// fixture holds live messages of 2026-11-26; its contract is 0.01 ZEC (`ctVal`).
+/// fixture holds live messages of 2026-11-26; its contract is 0.01 ZEC (`ctVal`). Its
+/// subscription is a wire fact, tested in the venue crate.
 #[test]
-fn an_okx_x_perp_subscribes_and_decodes_as_a_swap() {
+fn an_okx_x_perp_decodes_as_a_swap() {
     const X_PERP: &str = "ZEC-USD_UM_XPERP-310530";
-    assert!(okx::pays_funding(X_PERP) && !okx::is_swap(X_PERP));
-    let frames = okx::subscribe_frames([(X_PERP, false)].into_iter(), 100);
-    for channel in [
-        "bbo-tbt",
-        "trades",
-        "mark-price",
-        "funding-rate",
-        "open-interest",
-    ] {
-        assert!(
-            frames
-                .iter()
-                .any(|frame| frame.contains(&format!(r#""channel":"{channel}""#))),
-            "{channel}"
-        );
-    }
-
     let spec =
         oracle_ingest::testing::contracts_of(instrument(X_PERP, MarketKind::LinearPerp), "0.01");
-    let mut feed = Feed::venue(okx::decode, Venue::Okx, MarketKind::LinearPerp, &[spec]);
-    let recorded = fixture("okx-x-perp.jsonl");
+    let mut feed = Feed::stream::<Okx>(Venue::Okx, MarketKind::LinearPerp, &[spec]);
+    let recorded = okx_recordings::X_PERP;
     let one = |feed: &mut Feed, holds: &str| {
-        let out = feed.decoded(line_of(&recorded, holds));
+        let out = feed.decoded(line_of(recorded, holds));
         let [observation] = out.as_slice() else {
             panic!("one observation of {holds}: {out:?}");
         };
@@ -307,11 +276,10 @@ fn an_okx_x_perp_subscribes_and_decodes_as_a_swap() {
         (ObsKind::MarkPrice, fixed("755.52"))
     );
     assert!(
-        feed.refused(line_of(&recorded, "open-interest"))
-            .is_benign(),
+        feed.refused(line_of(recorded, "open-interest")).is_benign(),
         "the open interest waits for the first rate"
     );
-    let (rate, info) = funding(&feed.decoded(line_of(&recorded, "funding-rate")));
+    let (rate, info) = funding(&feed.decoded(line_of(recorded, "funding-rate")));
     assert_eq!(rate, fixed("0.0001"));
     assert_eq!(
         info,

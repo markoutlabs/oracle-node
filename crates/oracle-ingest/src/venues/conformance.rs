@@ -9,8 +9,18 @@
 )]
 
 use markout_venue_bitfinex::public_stream::{Bitfinex, recordings as bitfinex_recordings};
+use markout_venue_bitget::public_stream::{Bitget, recordings as bitget_recordings};
+use markout_venue_bitstamp::public_stream::{Bitstamp, recordings as bitstamp_recordings};
 use markout_venue_bybit::public_stream::{Bybit, recordings as bybit_recordings};
+use markout_venue_coinbase::public_stream::{CoinbaseBook, recordings as coinbase_recordings};
+use markout_venue_deribit::public_stream::{Deribit, recordings as deribit_recordings};
+use markout_venue_dydx::public_stream::{Dydx, recordings as dydx_recordings};
+use markout_venue_gate::public_stream::{Gate, recordings as gate_recordings};
+use markout_venue_hyperliquid::public_stream::{Hyperliquid, recordings as hyperliquid_recordings};
 use markout_venue_kraken::public_stream::{BOOK_RULE as KRAKEN_RULE, Kraken, recordings};
+use markout_venue_kraken_futures::public_stream::KrakenFutures;
+use markout_venue_lighter::public_stream::{Lighter, recordings as lighter_recordings};
+use markout_venue_okx::public_stream::{Okx, recordings as okx_recordings};
 use oracle_types::{MarketKind, ObsKind, Observation, Venue};
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -109,11 +119,11 @@ const BYBIT: Book = Book {
 
 const OKX: Book = Book {
     feed: || {
-        let spot = instrument("BTC-USDT", MarketKind::Spot);
-        venue_feed(super::okx::decode, Venue::Okx, MarketKind::Spot, spot)
+        let spot = instrument("BTC-USDT", MarketKind::Spot).with_depth();
+        Feed::stream::<Okx>(Venue::Okx, MarketKind::Spot, &[spot])
     },
     // Recorded from OKX on 2026-10-06: a 400-level snapshot and its updates.
-    recorded: include_str!("../../tests/fixtures/okx-books.jsonl"),
+    recorded: okx_recordings::BOOKS,
     symbol: "BTC-USDT",
     proof: Proof::Chain,
     messages: 15,
@@ -126,17 +136,12 @@ const OKX: Book = Book {
 
 const COINBASE: Book = Book {
     feed: || {
-        let spot = instrument("BTC-USD", MarketKind::Spot);
-        venue_feed(
-            super::coinbase::decode_book,
-            Venue::Coinbase,
-            MarketKind::Spot,
-            spot,
-        )
+        let spot = instrument("BTC-USD", MarketKind::Spot).with_depth();
+        Feed::stream::<CoinbaseBook>(Venue::Coinbase, MarketKind::Spot, &[spot])
     },
     // Recorded from Coinbase Advanced Trade on 2026-10-06; the snapshot is cut
     // to its best 200 levels a side.
-    recorded: include_str!("../../tests/fixtures/coinbase-level2.jsonl"),
+    recorded: coinbase_recordings::LEVEL2,
     symbol: "BTC-USD",
     proof: Proof::Chain,
     messages: 29,
@@ -166,16 +171,11 @@ const KRAKEN: Book = Book {
 
 const DERIBIT: Book = Book {
     feed: || {
-        let perp = instrument("BTC-PERPETUAL", MarketKind::InversePerp);
-        venue_feed(
-            super::deribit::decode,
-            Venue::Deribit,
-            MarketKind::InversePerp,
-            perp,
-        )
+        let perp = instrument("BTC-PERPETUAL", MarketKind::InversePerp).with_depth();
+        Feed::stream::<Deribit>(Venue::Deribit, MarketKind::InversePerp, &[perp])
     },
     // Recorded from Deribit on 2026-10-06.
-    recorded: include_str!("../../tests/fixtures/deribit-book.jsonl"),
+    recorded: deribit_recordings::BOOK,
     symbol: "BTC-PERPETUAL",
     proof: Proof::Chain,
     messages: 7,
@@ -206,11 +206,11 @@ const BITFINEX: Book = Book {
 
 const BITGET: Book = Book {
     feed: || {
-        let spot = instrument("ETHUSDT", MarketKind::Spot);
-        venue_feed(super::bitget::decode, Venue::Bitget, MarketKind::Spot, spot)
+        let spot = instrument("ETHUSDT", MarketKind::Spot).with_depth();
+        Feed::stream::<Bitget>(Venue::Bitget, MarketKind::Spot, &[spot])
     },
     // Recorded from Bitget on 2026-10-28; the snapshot is cut to 30 levels.
-    recorded: include_str!("../../tests/fixtures/bitget-spot.jsonl"),
+    recorded: bitget_recordings::SPOT,
     symbol: "ETHUSDT",
     proof: Proof::Chain,
     messages: 7,
@@ -223,16 +223,11 @@ const BITGET: Book = Book {
 
 const LIGHTER: Book = Book {
     feed: || {
-        let perp = instrument("1", MarketKind::LinearPerp);
-        venue_feed(
-            super::lighter::decode,
-            Venue::Lighter,
-            MarketKind::LinearPerp,
-            perp,
-        )
+        let perp = instrument("1", MarketKind::LinearPerp).with_depth();
+        Feed::stream::<Lighter>(Venue::Lighter, MarketKind::LinearPerp, &[perp])
     },
     // Recorded from Lighter on 2026-10-28; the book is cut to 30 levels a side.
-    recorded: include_str!("../../tests/fixtures/lighter.jsonl"),
+    recorded: lighter_recordings::SESSION,
     symbol: "1",
     proof: Proof::Chain,
     messages: 7,
@@ -245,16 +240,11 @@ const LIGHTER: Book = Book {
 
 const DYDX: Book = Book {
     feed: || {
-        let perp = instrument("ETH-USD", MarketKind::LinearPerp);
-        venue_feed(
-            super::dydx::decode,
-            Venue::Dydx,
-            MarketKind::LinearPerp,
-            perp,
-        )
+        let perp = instrument("ETH-USD", MarketKind::LinearPerp).with_depth();
+        Feed::stream::<Dydx>(Venue::Dydx, MarketKind::LinearPerp, &[perp])
     },
     // Recorded from dYdX on 2026-10-28; the book is cut to 30 levels a side.
-    recorded: include_str!("../../tests/fixtures/dydx.jsonl"),
+    recorded: dydx_recordings::SESSION,
     symbol: "ETH-USD",
     proof: Proof::Unproved,
     messages: 7,
@@ -267,11 +257,11 @@ const DYDX: Book = Book {
 
 const GATE: Book = Book {
     feed: || {
-        let spot = instrument("ETH_USDT", MarketKind::Spot);
-        venue_feed(super::gate::decode, Venue::Gate, MarketKind::Spot, spot)
+        let spot = instrument("ETH_USDT", MarketKind::Spot).with_depth();
+        Feed::stream::<Gate>(Venue::Gate, MarketKind::Spot, &[spot])
     },
     // Recorded from Gate on 2026-10-28.
-    recorded: include_str!("../../tests/fixtures/gate-spot.jsonl"),
+    recorded: gate_recordings::SPOT,
     symbol: "ETH_USDT",
     proof: Proof::WholeBook,
     messages: 2,
@@ -328,16 +318,11 @@ const MEXC: Book = Book {
 
 const BITSTAMP: Book = Book {
     feed: || {
-        let spot = instrument("btcusd", MarketKind::Spot);
-        venue_feed(
-            super::bitstamp::decode,
-            Venue::Bitstamp,
-            MarketKind::Spot,
-            spot,
-        )
+        let spot = instrument("btcusd", MarketKind::Spot).with_depth();
+        Feed::stream::<Bitstamp>(Venue::Bitstamp, MarketKind::Spot, &[spot])
     },
     // Recorded from Bitstamp on 2026-10-28.
-    recorded: include_str!("../../tests/fixtures/bitstamp-spot.jsonl"),
+    recorded: bitstamp_recordings::SPOT,
     symbol: "btcusd",
     proof: Proof::WholeBook,
     messages: 3,
@@ -368,16 +353,11 @@ const TOOBIT: Book = Book {
 
 const HYPERLIQUID: Book = Book {
     feed: || {
-        let perp = instrument("BTC", MarketKind::LinearPerp);
-        venue_feed(
-            super::hyperliquid::decode,
-            Venue::Hyperliquid,
-            MarketKind::LinearPerp,
-            perp,
-        )
+        let perp = instrument("BTC", MarketKind::LinearPerp).with_depth();
+        Feed::stream::<Hyperliquid>(Venue::Hyperliquid, MarketKind::LinearPerp, &[perp])
     },
     // Recorded from Hyperliquid on 2026-10-25: one whole book.
-    recorded: include_str!("../../tests/fixtures/hyperliquid-book.json"),
+    recorded: hyperliquid_recordings::BOOK,
     symbol: "BTC",
     proof: Proof::WholeBook,
     messages: 1,
@@ -730,7 +710,10 @@ fn top_feed(decode: super::DecodeFn, venue: Venue, market: MarketKind, symbol: &
 }
 
 const OKX_TOP: Top = Top {
-    feed: || top_feed(super::okx::decode, Venue::Okx, MarketKind::Spot, "BTC-USDT"),
+    feed: || {
+        let spot = instrument("BTC-USDT", MarketKind::Spot);
+        Feed::stream::<Okx>(Venue::Okx, MarketKind::Spot, &[spot])
+    },
     symbol: "BTC-USDT",
     quote: r#"{"arg":{"channel":"bbo-tbt","instId":"BTC-USDT"},"data":[{"asks":[["64313.0","0.25","0","3"]],"bids":[["64312.0","0.50","0","5"]],"ts":"1754582400123"}]}"#,
     without_bid: |quote| without(quote, r#""bids":"#),
@@ -751,7 +734,7 @@ const BYBIT_TOP: Top = Top {
 const HYPERLIQUID_TOP: Top = Top {
     feed: || {
         let perp = MarketKind::LinearPerp;
-        top_feed(super::hyperliquid::decode, Venue::Hyperliquid, perp, "BTC")
+        Feed::stream::<Hyperliquid>(Venue::Hyperliquid, perp, &[instrument("BTC", perp)])
     },
     symbol: "BTC",
     quote: r#"{"channel":"bbo","data":{"coin":"BTC","time":1754582400123,"bbo":[{"px":"64312.0","sz":"0.5","n":3},{"px":"64313.0","sz":"0.25","n":2}]}}"#,
@@ -761,12 +744,8 @@ const HYPERLIQUID_TOP: Top = Top {
 
 const BITGET_TOP: Top = Top {
     feed: || {
-        top_feed(
-            super::bitget::decode,
-            Venue::Bitget,
-            MarketKind::Spot,
-            "BTCUSDT",
-        )
+        let spot = instrument("BTCUSDT", MarketKind::Spot);
+        Feed::stream::<Bitget>(Venue::Bitget, MarketKind::Spot, &[spot])
     },
     symbol: "BTCUSDT",
     quote: r#"{"action":"snapshot","arg":{"instType":"spot","topic":"books1","symbol":"BTCUSDT"},"data":[{"a":[["64313.0","0.25"]],"b":[["64312.0","0.5"]],"seq":1,"pseq":0,"ts":"1754582400123"}]}"#,
@@ -777,7 +756,7 @@ const BITGET_TOP: Top = Top {
 const LIGHTER_TOP: Top = Top {
     feed: || {
         let perp = MarketKind::LinearPerp;
-        top_feed(super::lighter::decode, Venue::Lighter, perp, "0")
+        Feed::stream::<Lighter>(Venue::Lighter, perp, &[instrument("0", perp)])
     },
     symbol: "0",
     quote: r#"{"channel":"ticker:0","type":"update/ticker","ticker":{"s":"ETH","a":{"price":"2356.98","size":"1.4647"},"b":{"price":"2356.89","size":"2.7113"},"last_updated_at":1793214904836755}}"#,
@@ -799,12 +778,7 @@ const KRAKEN_TOP: Top = Top {
 const KRAKEN_FUTURES_TOP: Top = Top {
     feed: || {
         let perp = MarketKind::LinearPerp;
-        top_feed(
-            super::kraken_futures::decode,
-            Venue::Kraken,
-            perp,
-            "PF_XBTUSD",
-        )
+        Feed::stream::<KrakenFutures>(Venue::Kraken, perp, &[instrument("PF_XBTUSD", perp)])
     },
     symbol: "PF_XBTUSD",
     quote: r#"{"feed":"ticker","product_id":"PF_XBTUSD","time":1676393235406,"bid":21978.5,"bid_size":2536.0,"ask":21987.0,"ask_size":13948.0,"markPrice":21979.68,"suspended":false}"#,
@@ -815,12 +789,7 @@ const KRAKEN_FUTURES_TOP: Top = Top {
 const DERIBIT_TOP: Top = Top {
     feed: || {
         let perp = MarketKind::InversePerp;
-        top_feed(
-            super::deribit::decode,
-            Venue::Deribit,
-            perp,
-            "BTC-PERPETUAL",
-        )
+        Feed::stream::<Deribit>(Venue::Deribit, perp, &[instrument("BTC-PERPETUAL", perp)])
     },
     symbol: "BTC-PERPETUAL",
     quote: r#"{"jsonrpc":"2.0","method":"subscription","params":{"channel":"ticker.BTC-PERPETUAL.100ms","data":{"instrument_name":"BTC-PERPETUAL","timestamp":1623060194301,"state":"open","best_bid_price":36442.5,"best_bid_amount":5000,"best_ask_price":36443,"best_ask_amount":100,"mark_price":36446.51}}}"#,
@@ -830,12 +799,8 @@ const DERIBIT_TOP: Top = Top {
 
 const GATE_TOP: Top = Top {
     feed: || {
-        top_feed(
-            super::gate::decode,
-            Venue::Gate,
-            MarketKind::Spot,
-            "BTC_USDT",
-        )
+        let spot = MarketKind::Spot;
+        Feed::stream::<Gate>(Venue::Gate, spot, &[instrument("BTC_USDT", spot)])
     },
     symbol: "BTC_USDT",
     quote: r#"{"time":1,"channel":"spot.book_ticker","event":"update","result":{"t":1754582400123,"s":"BTC_USDT","b":"64312.0","B":"0.5","a":"64313.0","A":"0.25"}}"#,

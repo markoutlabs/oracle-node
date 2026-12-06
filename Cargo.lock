@@ -2734,7 +2734,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 [[package]]
 name = "markout-venue-bitfinex"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
 dependencies = [
  "crc32fast",
  "markout-venues-stream",
@@ -2743,9 +2743,81 @@ dependencies = [
 ]
 
 [[package]]
+name = "markout-venue-bitget"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-bitstamp"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "markout-venue-bybit"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-coinbase"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
+name = "markout-venue-deribit"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-dydx"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
+name = "markout-venue-gate"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-hyperliquid"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2755,7 +2827,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-kraken"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
 dependencies = [
  "crc32fast",
  "markout-venues-stream",
@@ -2765,9 +2837,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "markout-venue-kraken-futures"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-lighter"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "markout-venue-okx"
+version = "0.1.0"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
+dependencies = [
+ "crc32fast",
+ "markout-venues-stream",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "markout-venues-stream"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=3d2487410a0feae49a566e29446d713e8bf59d5d#3d2487410a0feae49a566e29446d713e8bf59d5d"
+source = "git+https://github.com/markoutlabs/venues?rev=a3a20afe9f64e6b97b01ce8f40998dce58e52169#a3a20afe9f64e6b97b01ce8f40998dce58e52169"
 dependencies = [
  "serde_json",
  "thiserror 2.0.19",
@@ -3034,8 +3137,18 @@ dependencies = [
  "futures-util",
  "hex",
  "markout-venue-bitfinex",
+ "markout-venue-bitget",
+ "markout-venue-bitstamp",
  "markout-venue-bybit",
+ "markout-venue-coinbase",
+ "markout-venue-deribit",
+ "markout-venue-dydx",
+ "markout-venue-gate",
+ "markout-venue-hyperliquid",
  "markout-venue-kraken",
+ "markout-venue-kraken-futures",
+ "markout-venue-lighter",
+ "markout-venue-okx",
  "markout-venues-stream",
  "oracle-ingest",
  "oracle-types",
@@ -3045,7 +3158,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.19",
- "time",
  "tokio",
  "tokio-tungstenite 0.30.0",
  "tokio-util",
@@ -3072,8 +3184,18 @@ dependencies = [
  "ic-agent",
  "ipnet",
  "markout-venue-bitfinex",
+ "markout-venue-bitget",
+ "markout-venue-bitstamp",
  "markout-venue-bybit",
+ "markout-venue-coinbase",
+ "markout-venue-deribit",
+ "markout-venue-dydx",
+ "markout-venue-gate",
+ "markout-venue-hyperliquid",
  "markout-venue-kraken",
+ "markout-venue-kraken-futures",
+ "markout-venue-lighter",
+ "markout-venue-okx",
  "nix",
  "oracle-agg",
  "oracle-client",

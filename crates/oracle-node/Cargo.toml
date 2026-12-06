@@ -78,8 +78,18 @@ oracle-server = { workspace = true, optional = true }
 oracle-types.workspace = true
 oracle-wire = { workspace = true, features = ["libsecp"] }
 markout-venue-bitfinex.workspace = true
+markout-venue-bitget.workspace = true
+markout-venue-bitstamp.workspace = true
 markout-venue-bybit.workspace = true
+markout-venue-coinbase.workspace = true
+markout-venue-deribit.workspace = true
+markout-venue-dydx.workspace = true
+markout-venue-gate.workspace = true
+markout-venue-hyperliquid.workspace = true
 markout-venue-kraken.workspace = true
+markout-venue-kraken-futures.workspace = true
+markout-venue-lighter.workspace = true
+markout-venue-okx.workspace = true
 
 age = { workspace = true, optional = true }
 anyhow.workspace = true
