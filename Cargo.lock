@@ -2734,7 +2734,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 [[package]]
 name = "markout-venue-bitfinex"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "crc32fast",
  "markout-venues-stream",
@@ -2745,7 +2745,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-bitget"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2755,7 +2755,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-bitstamp"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2765,7 +2765,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-bybit"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2775,7 +2775,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-coinbase"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2786,7 +2786,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-deribit"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2796,7 +2796,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-dydx"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2807,7 +2807,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-gate"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2817,7 +2817,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-hyperliquid"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2827,7 +2827,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-kraken"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "crc32fast",
  "markout-venues-stream",
@@ -2839,7 +2839,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-kraken-futures"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venue-kraken",
  "markout-venues-stream",
@@ -2850,7 +2850,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-lighter"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "markout-venues-stream",
  "serde",
@@ -2860,7 +2860,7 @@ dependencies = [
 [[package]]
 name = "markout-venue-okx"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "crc32fast",
  "markout-venues-stream",
@@ -2871,7 +2871,7 @@ dependencies = [
 [[package]]
 name = "markout-venues-stream"
 version = "0.1.0"
-source = "git+https://github.com/markoutlabs/venues?rev=fdc8ff3cfe2bf8f208b4a60197d31264104cbc27#fdc8ff3cfe2bf8f208b4a60197d31264104cbc27"
+source = "git+https://github.com/markoutlabs/venues?rev=dcd4428008f51eb629decd3f3437b329cffff43c#dcd4428008f51eb629decd3f3437b329cffff43c"
 dependencies = [
  "serde",
  "serde_json",
