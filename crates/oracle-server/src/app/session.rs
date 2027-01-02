@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Response};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt as _, StreamExt as _};
 use governor::{Quota, RateLimiter};
+use oracle_limit::{Admission, Admitted, Refusal};
 use oracle_transport::{CloseReason, Control, HandshakeMessage, KeyGrant};
 use tracing::{debug, info};
 
@@ -18,7 +19,7 @@ use super::Web;
 use super::control::handle_control;
 use super::peer::Peer;
 use super::rest::too_many;
-use crate::limit::{Admission, Admitted, Limits, Refusal};
+use crate::limit::Limits;
 use crate::transport::{Established, NodeTransport, Outbound, unix_now};
 
 /// The largest WebSocket message a node accepts, before and after auth.

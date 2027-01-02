@@ -17,6 +17,7 @@ use arc_swap::ArcSwap;
 use axum::Router;
 use axum::middleware;
 use axum::routing::get;
+use oracle_limit::{Admission, PerIp};
 use oracle_types::{FeedId, InstrumentId, Symbol};
 use oracle_wire::{
     Registry, SignedBookUpdate, SignedFundingUpdate, SignedUpdate, SignedVenueReport, feed_id,
@@ -24,7 +25,7 @@ use oracle_wire::{
 use serde::Serialize;
 
 use crate::hub::{Hub, PreparedBook, PreparedFunding, PreparedUpdate, PreparedVenues};
-use crate::limit::{Admission, Limits, PerIp};
+use crate::limit::Limits;
 use crate::transport::NodeTransport;
 use rest::{feeds, health, limit_requests, registry};
 use session::ws_upgrade;

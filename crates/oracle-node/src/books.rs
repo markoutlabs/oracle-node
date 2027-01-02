@@ -10,7 +10,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use oracle_types::{
-    BOOK_EXPO, BookDepth, BookLevel, BookUpdate, InstrumentId, ObsKind, Observation, side_changes,
+    BOOK_EXPO, BookDepth, BookLevel, BookUpdate, InstrumentId, ObsKind, Observation, nanos,
+    side_changes,
 };
 
 /// How often each book sends a full snapshot. A client that missed a frame
@@ -236,10 +237,6 @@ fn levels<'a>(side: impl Iterator<Item = (&'a i64, &'a u64)>) -> Vec<BookLevel> 
     .collect()
 }
 
-fn nanos(duration: Duration) -> u64 {
-    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,22 +264,11 @@ mod tests {
                 .collect()
         };
         Observation {
-            instrument: instrument(),
-            kind: ObsKind::Depth,
-            price: fixed("100"),
-            bid: None,
-            ask: None,
-            bid_qty: None,
-            ask_qty: None,
-            depth_notional_1bp: None,
-            exchange_time_ns: None,
-            local_recv_ns: at,
-            seq: None,
             book: Some(Arc::new(BookDepth {
                 bids: side(bids),
                 asks: side(asks),
             })),
-            funding: None,
+            ..Observation::new(instrument(), ObsKind::Depth, fixed("100"), at)
         }
     }
 

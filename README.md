@@ -366,6 +366,7 @@ protect it. The canister puts no bound on a change of the price.
 | `oracle-agg` | Aggregation: staleness, outliers, weights, the publish policy. |
 | `oracle-wire` | Byte layouts, signatures, the registry document. |
 | `oracle-transport` | Client authentication and stream encryption. |
+| `oracle-limit` | Limits for each client address, for the node and the web proxy. |
 | `oracle-server` | The node's WebSocket server. |
 | `oracle-client` | The consumer SDK. |
 | `oracle-node` | The node binary: `init`, `start`, `rotate`. |

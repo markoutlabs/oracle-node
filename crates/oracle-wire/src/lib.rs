@@ -93,6 +93,8 @@ mod recovered;
 mod registry;
 mod signature;
 mod signer;
+#[cfg(test)]
+mod testing;
 mod varframe;
 mod venues;
 

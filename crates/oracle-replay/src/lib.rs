@@ -33,7 +33,7 @@ use oracle_agg::{AggError, Aggregator, FeedStats};
 use oracle_ingest::clock::MonotonicClock;
 use oracle_ingest::{Connector, Frame, IngestEvent, Record, Transport, TransportError};
 use oracle_node::{Pipeline, PipelineStats, ResolvedConfig, build_adapters};
-use oracle_types::{FeedId, PriceUpdate};
+use oracle_types::{FeedId, PriceUpdate, nanos};
 use oracle_wire::{SignedUpdate, Signer, encode_price_update, keccak256};
 use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
@@ -229,7 +229,7 @@ pub async fn run(
     }
     drop(tx);
 
-    let interval = u64::try_from(resolved.tick_interval.as_nanos()).unwrap_or(u64::MAX);
+    let interval = nanos(resolved.tick_interval);
     let last = script.records.last().map_or(first, Record::time_ns);
     let mut next_tick = first.saturating_add(interval);
     let mut now = first;

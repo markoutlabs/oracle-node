@@ -13,6 +13,7 @@ members = [
     "crates/oracle-registry-api",
     "crates/oracle-replay",
     "crates/oracle-transport",
+    "crates/oracle-limit",
 ]
 
 [workspace.package]
@@ -32,25 +33,26 @@ oracle-client = { path = "crates/oracle-client", version = "0.3.0", default-feat
 oracle-server = { path = "crates/oracle-server", version = "0.3.0" }
 oracle-node = { path = "crates/oracle-node", version = "0.3.0" }
 oracle-transport = { path = "crates/oracle-transport", version = "0.3.0" }
+oracle-limit = { path = "crates/oracle-limit", version = "0.3.0" }
 oracle-registry-api = { path = "crates/oracle-registry-api", version = "0.3.0" }
 
 # The exchange readers: each venue crate of the `venues` repo states its stream's wire facts
 # and `decode` under `public-stream`, and `oracle_ingest::venues::stream` maps them. Every
 # venue crate pins the same rev.
-markout-venues-stream = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646" }
-markout-venue-bitfinex = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-bitget = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-bitstamp = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-bybit = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-coinbase = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-deribit = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-dydx = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-gate = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-hyperliquid = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-kraken = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-kraken-futures = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-lighter = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
-markout-venue-okx = { git = "https://github.com/markoutlabs/venues", rev = "d247c6fcfc76649ef5b6439439fd7b6bd8c52646", default-features = false, features = ["public-stream"] }
+markout-venues-stream = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2" }
+markout-venue-bitfinex = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-bitget = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-bitstamp = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-bybit = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-coinbase = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-deribit = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-dydx = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-gate = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-hyperliquid = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-kraken = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-kraken-futures = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-lighter = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
+markout-venue-okx = { git = "https://github.com/markoutlabs/venues", rev = "47d9e539451b41006ac3f4ecb3a71cc2f81b71c2", default-features = false, features = ["public-stream"] }
 
 # Internet Computer. The canister uses these; the SDK and the node use
 # `ic-response-verification` to check the certificate on fetched documents.
@@ -79,7 +81,7 @@ bytes = "1"
 # MEXC's spot socket sends only protobuf.
 prost = { version = "0.14", default-features = false, features = ["derive", "std"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-# The node's per-address limits on sockets, handshakes and requests.
+# The per-address limits on sockets, handshakes and requests.
 governor = "0.10"
 hex = { version = "0.4", default-features = false, features = ["alloc"] }
 # Latency percentiles in the SDK and the node.
@@ -111,8 +113,6 @@ aes-gcm-siv = { version = "0.12", default-features = false, features = ["aes", "
 hkdf = "0.12"
 # The service user of `sudo oracle-node init`.
 nix = { version = "0.31", default-features = false, features = ["user", "resource"] }
-# Book checksums (Kraken, OKX).
-crc32fast = "1"
 sha2 = "0.10"
 # Signs for venues that verify ed25519. Not ed25519-zebra, whose SigningKey is
 # Copy and so cannot be wiped; signing is deterministic, so either crate's

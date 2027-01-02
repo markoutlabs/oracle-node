@@ -5,7 +5,7 @@ use std::future::pending;
 use std::sync::Arc;
 use std::time::Duration;
 
-use oracle_types::{InstrumentId, ObsKind, Observation};
+use oracle_types::{InstrumentId, ObsKind, Observation, nanos};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, interval_at, sleep, sleep_until, timeout};
 use tokio_util::sync::CancellationToken;
@@ -151,7 +151,7 @@ impl Carried {
 
     /// The liveness event that is due, if any.
     fn alive(&mut self, stream: StreamId, now_ns: u64) -> Option<IngestEvent> {
-        let every = u64::try_from(ALIVE_EVERY.as_nanos()).unwrap_or(u64::MAX);
+        let every = nanos(ALIVE_EVERY);
         if self.list.is_empty()
             || self
                 .last_sent_ns
@@ -662,19 +662,9 @@ mod tests {
             };
             let book = kind == ObsKind::BookTop;
             out.push(Observation {
-                instrument,
-                kind,
-                price,
                 bid: book.then_some(price),
                 ask: book.then_some(price),
-                bid_qty: None,
-                ask_qty: None,
-                depth_notional_1bp: None,
-                exchange_time_ns: None,
-                local_recv_ns,
-                seq: None,
-                book: None,
-                funding: None,
+                ..Observation::new(instrument, kind, price, local_recv_ns)
             });
             if text == "empty" {
                 return Err(DecodeError::halted(&btc()));

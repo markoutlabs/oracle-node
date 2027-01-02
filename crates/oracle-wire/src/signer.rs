@@ -40,19 +40,6 @@ impl Signer {
         })
     }
 
-    /// Loads a signing key from 32 raw bytes, taken by value.
-    ///
-    /// Deprecated for a real key, because nothing wipes the caller's array: use
-    /// [`Signer::from_secret`].
-    ///
-    /// # Errors
-    ///
-    /// The same as [`Signer::from_secret`].
-    #[deprecated(note = "the caller's array is not wiped: use `Signer::from_secret`")]
-    pub fn from_secret_bytes(bytes: [u8; 32]) -> Result<Self, WireError> {
-        Self::from_secret(&Zeroizing::new(bytes))
-    }
-
     /// Generates a key from the operating system's CSPRNG.
     ///
     /// This is the only key-generation path in the codebase. The seeded keys in
@@ -210,12 +197,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[allow(deprecated)]
-    fn a_wiped_secret_loads_the_same_key_as_the_array() {
-        let secret = Zeroizing::new([42_u8; 32]);
-        let wiped = Signer::from_secret(&secret).expect("valid key");
-        let copied = Signer::from_secret_bytes([42_u8; 32]).expect("valid key");
-        assert_eq!(wiped.address(), copied.address());
+    fn a_secret_of_zero_is_not_a_key() {
         assert!(matches!(
             Signer::from_secret(&Zeroizing::new([0_u8; 32])),
             Err(WireError::InvalidSecretKey)

@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, btree_map};
 use std::iter::Rev;
 use std::sync::Arc;
 
+use markout_venues_stream::ChecksumFn;
 use oracle_types::{BookDepth, Fixed, InstrumentId, Level, ObsKind, Observation};
 
 use crate::DecodeError;
@@ -133,6 +134,15 @@ impl LocalBook {
     #[must_use]
     pub fn top(&self, side: Side, n: usize) -> Vec<Level> {
         self.levels(side).take(n).collect()
+    }
+
+    /// `formula` over the text of the best `levels` a side. `None` when one of them
+    /// was set without text.
+    fn checksum(&self, (levels, formula): (usize, ChecksumFn)) -> Option<u32> {
+        Some(formula(
+            &self.top_text(Side::Bid, levels)?,
+            &self.top_text(Side::Ask, levels)?,
+        ))
     }
 
     /// The venue's text for the best `n` levels of one side, best first.
@@ -360,31 +370,6 @@ impl Continuity {
     }
 }
 
-/// A venue's checksum of its book: CRC32 of the venue's own text.
-pub type ChecksumFn = fn(&LocalBook) -> Option<u32>;
-
-/// How a venue's checksum reads the book.
-#[derive(Clone, Copy, Debug)]
-pub enum Checksum {
-    /// Reads the book, for a venue whose decoder is still in this crate.
-    Book(ChecksumFn),
-    /// A `venues` crate's formula over the text of the best levels a side, as many as it states.
-    Text(usize, markout_venues_stream::ChecksumFn),
-}
-
-impl Checksum {
-    /// `None` when a level of the book has no text.
-    fn of(self, book: &LocalBook) -> Option<u32> {
-        match self {
-            Self::Book(checksum) => checksum(book),
-            Self::Text(levels, checksum) => Some(checksum(
-                &book.top_text(Side::Bid, levels)?,
-                &book.top_text(Side::Ask, levels)?,
-            )),
-        }
-    }
-}
-
 /// How one venue keeps its books: the proof, the depth and the checksum.
 #[derive(Clone, Copy, Debug)]
 pub struct BookRule {
@@ -393,9 +378,9 @@ pub struct BookRule {
     /// The levels per side that the venue keeps. The book is cut to it after
     /// each message, because the venue says nothing of a level that falls out.
     pub depth: Option<usize>,
-    /// The checksum the venue sends, if any. A message that carries one must
-    /// match the book after it applies.
-    pub checksum: Option<Checksum>,
+    /// The checksum the venue sends, if any: the levels a side that it covers, and
+    /// its formula over their text. A message that carries one must match the book after it applies.
+    pub checksum: Option<(usize, ChecksumFn)>,
     /// The levels per side that an observation shows: no more than the proof
     /// covers. With 1, the book gives only its best bid and ask.
     pub shown: usize,
@@ -411,27 +396,6 @@ impl BookRule {
             checksum: None,
             shown: DEPTH_LEVELS,
         }
-    }
-
-    /// Cuts the book to `levels` a side.
-    #[must_use]
-    pub const fn depth(mut self, levels: usize) -> Self {
-        self.depth = Some(levels);
-        self
-    }
-
-    /// Checks the venue's checksum.
-    #[must_use]
-    pub const fn checksum(mut self, checksum: ChecksumFn) -> Self {
-        self.checksum = Some(Checksum::Book(checksum));
-        self
-    }
-
-    /// Shows at most `levels` a side, because only they are proved.
-    #[must_use]
-    pub const fn shown(mut self, levels: usize) -> Self {
-        self.shown = levels;
-        self
     }
 
     /// What a book message means that did not parse far enough to name its
@@ -520,7 +484,7 @@ impl BookKeeper {
             book.truncate(depth);
         }
         if let (Some(checksum), Some(sent)) = (rule.checksum, message.checksum)
-            && checksum.of(book) != Some(sent)
+            && book.checksum(checksum) != Some(sent)
         {
             return Err(DecodeError::Resync(format!("{key}: checksum mismatch")));
         }
@@ -537,7 +501,7 @@ impl BookKeeper {
             return Ok(());
         };
         match self.books.get(key) {
-            Some(kept) if checksum.of(&kept.book) == Some(sent) => Ok(()),
+            Some(kept) if kept.book.checksum(checksum) == Some(sent) => Ok(()),
             _ => Err(DecodeError::Resync(format!("{key}: checksum mismatch"))),
         }
     }
@@ -932,7 +896,10 @@ mod tests {
     #[test]
     fn the_book_is_cut_to_the_venue_depth() {
         const KEPT: usize = 2;
-        let rule = CHAINED.depth(KEPT);
+        let rule = BookRule {
+            depth: Some(KEPT),
+            ..CHAINED
+        };
         let deep = BookMsg {
             bids: vec![change("100", "1"), change("99", "1"), change("98", "1")],
             ..snapshot()
@@ -944,20 +911,25 @@ mod tests {
     }
 
     /// The checksum of this book is the sum of its bid sizes.
-    fn bid_sizes(book: &LocalBook) -> Option<u32> {
-        let sum = book
-            .top(Side::Bid, usize::MAX)
-            .iter()
-            .map(|level| level.qty)
-            .try_fold(Fixed::ZERO, Fixed::checked_add)?;
-        sum.to_string().parse().ok()
+    fn bid_sizes(bids: &[(&str, &str)], _asks: &[(&str, &str)]) -> u32 {
+        let size = |(_, size): &(&str, &str)| size.parse::<u32>().expect("a whole size");
+        bids.iter().map(size).sum()
     }
 
     #[test]
     fn a_checksum_that_does_not_match_resyncs() {
-        let rule = BookRule::new(Continuity::Checksum).checksum(bid_sizes);
+        let rule = BookRule {
+            checksum: Some((1, bid_sizes)),
+            ..BookRule::new(Continuity::Checksum)
+        };
+        let text = |price, qty| Change {
+            text: Some((price, qty)),
+            ..change(price, qty)
+        };
         let with = |checksum| BookMsg {
             checksum: Some(checksum),
+            bids: vec![text("100", "1")],
+            asks: vec![text("101", "1")],
             ..snapshot()
         };
         let outcomes = keep(rule, &depth(), [Ok(with(1)), Ok(with(2))]);

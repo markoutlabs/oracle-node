@@ -378,19 +378,11 @@ mod tests {
             .checked_mul("0.00005".parse().expect("valid"))
             .expect("in range");
         IngestEvent::observation(Observation {
-            instrument: instrument(venue),
-            kind: ObsKind::BookTop,
-            price: mid,
             bid: Some(mid.checked_sub(half).expect("in range")),
             ask: Some(mid.checked_add(half).expect("in range")),
             bid_qty: Some(Fixed::ONE),
             ask_qty: Some(Fixed::ONE),
-            depth_notional_1bp: None,
-            exchange_time_ns: None,
-            local_recv_ns: recv_ns,
-            seq: None,
-            book: None,
-            funding: None,
+            ..Observation::new(instrument(venue), ObsKind::BookTop, mid, recv_ns)
         })
     }
 
@@ -565,22 +557,16 @@ mod tests {
             qty: Fixed::ONE,
         };
         IngestEvent::observation(Observation {
-            instrument: instrument(venue),
-            kind: ObsKind::Depth,
-            price: "64000".parse().expect("valid decimal"),
-            bid: None,
-            ask: None,
-            bid_qty: None,
-            ask_qty: None,
-            depth_notional_1bp: None,
-            exchange_time_ns: None,
-            local_recv_ns: at,
-            seq: None,
             book: Some(Arc::new(oracle_types::BookDepth {
                 bids: vec![level("63999")],
                 asks: vec![level("64001")],
             })),
-            funding: None,
+            ..Observation::new(
+                instrument(venue),
+                ObsKind::Depth,
+                "64000".parse().expect("valid decimal"),
+                at,
+            )
         })
     }
 

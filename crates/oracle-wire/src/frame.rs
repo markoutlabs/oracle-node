@@ -211,17 +211,6 @@ impl UnverifiedFrame {
         signer::recover_address(&domain::digest(&self.payload), &self.signature)
     }
 
-    /// Returns `true` if the unauthenticated hint matches the recovered signer.
-    ///
-    /// A mismatch means a buggy or mischievous relay rewrote the hint. It is not
-    /// a security failure — the hint carries no authority — but it is worth a
-    /// metric.
-    #[must_use]
-    pub fn hint_matches(&self) -> bool {
-        self.recover_signer()
-            .is_ok_and(|recovered| recovered == self.signer_hint)
-    }
-
     /// Decodes the payload **without** any trust check.
     ///
     /// For tooling, replay, and diagnostics. Never for pricing decisions: these
@@ -387,7 +376,7 @@ mod tests {
 
         let parsed = UnverifiedFrame::parse(&frame).expect("parses");
         assert_eq!(parsed.signer_hint(), hot().address());
-        assert!(parsed.hint_matches());
+        assert_eq!(parsed.recover_signer().expect("recovers"), hot().address());
 
         let verified = parsed.verify(&verified_registry()).expect("verifies");
         assert_eq!(verified.update(), &update());
@@ -463,8 +452,9 @@ mod tests {
 
         let parsed = UnverifiedFrame::parse(&frame).expect("parses");
         assert_eq!(parsed.signer_hint(), hot().address());
-        assert!(
-            !parsed.hint_matches(),
+        assert_ne!(
+            parsed.recover_signer().expect("recovers"),
+            parsed.signer_hint(),
             "the hint is a lie and must be detectable"
         );
         assert!(matches!(

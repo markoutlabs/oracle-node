@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use oracle_agg::stats;
-use oracle_types::{BookLevel, Fixed, InstrumentId};
+use oracle_types::{BookLevel, Fixed, InstrumentId, nanos};
 use oracle_wire::Address;
 
 use super::OracleClient;
@@ -239,8 +239,4 @@ fn impact(levels: impl Iterator<Item = BookLevel>) -> Option<Fixed> {
         base = base.checked_add(qty)?;
     }
     notional.checked_div(base)
-}
-
-fn nanos(duration: Duration) -> u64 {
-    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }

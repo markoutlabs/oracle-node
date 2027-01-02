@@ -276,12 +276,6 @@ impl VenueSet {
         self.0 == 0
     }
 
-    /// Returns `true` if any venue in the set quotes natively in USD.
-    #[must_use]
-    pub fn has_native_usd(self) -> bool {
-        self.iter().any(Venue::quotes_native_usd)
-    }
-
     /// Iterates the venues in the set, in discriminant order.
     pub fn iter(self) -> impl Iterator<Item = Venue> {
         Venue::ALL.into_iter().filter(move |v| self.contains(*v))
@@ -581,12 +575,6 @@ mod tests {
         assert!(!Venue::Binance.quotes_native_usd());
         assert!(!Venue::Bitfinex.quotes_native_usd());
         assert!(!Venue::Toobit.quotes_native_usd());
-
-        let stablecoin_only: VenueSet = [Venue::Binance, Venue::Bybit, Venue::Okx]
-            .into_iter()
-            .collect();
-        assert!(!stablecoin_only.has_native_usd());
-        assert!(stablecoin_only.with(Venue::Kraken).has_native_usd());
     }
 
     #[test]

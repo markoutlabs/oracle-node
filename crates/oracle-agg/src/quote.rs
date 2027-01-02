@@ -1,6 +1,6 @@
 //! Turning one venue's observations into one weighted quote.
 
-use oracle_types::{Fixed, ObsKind, Observation, SourceStatus, Venue};
+use oracle_types::{Fixed, ObsKind, Observation, SourceStatus, Venue, nanos};
 
 use crate::config::{FeedConfig, SourceConfig};
 
@@ -52,11 +52,9 @@ struct Limits {
 
 impl Limits {
     fn of(config: &FeedConfig) -> Self {
-        let ns =
-            |duration: std::time::Duration| u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX);
         Self {
-            max_age_ns: ns(config.max_age),
-            max_unchanged_ns: ns(config.max_unchanged),
+            max_age_ns: nanos(config.max_age),
+            max_unchanged_ns: nanos(config.max_unchanged),
         }
     }
 
@@ -160,7 +158,7 @@ pub fn derive(
             observation_time_ns: observation.local_recv_ns,
             from_book,
             converted: source.convert_quote,
-            depth_notional: observation.depth_notional_1bp,
+            depth_notional: None,
         });
     }
     Err(status)
@@ -333,38 +331,16 @@ mod tests {
 
     fn book(bid: &str, ask: &str, bid_qty: &str, ask_qty: &str, age_ns: u64) -> Observation {
         Observation {
-            instrument: instrument(),
-            kind: ObsKind::BookTop,
-            price: fixed(bid),
             bid: Some(fixed(bid)),
             ask: Some(fixed(ask)),
             bid_qty: Some(fixed(bid_qty)),
             ask_qty: Some(fixed(ask_qty)),
-            depth_notional_1bp: None,
-            exchange_time_ns: None,
-            local_recv_ns: NOW - age_ns,
-            seq: None,
-            book: None,
-            funding: None,
+            ..Observation::new(instrument(), ObsKind::BookTop, fixed(bid), NOW - age_ns)
         }
     }
 
     fn trade(price: &str, age_ns: u64) -> Observation {
-        Observation {
-            instrument: instrument(),
-            kind: ObsKind::Trade,
-            price: fixed(price),
-            bid: None,
-            ask: None,
-            bid_qty: None,
-            ask_qty: None,
-            depth_notional_1bp: None,
-            exchange_time_ns: None,
-            local_recv_ns: NOW - age_ns,
-            seq: None,
-            book: None,
-            funding: None,
-        }
+        Observation::new(instrument(), ObsKind::Trade, fixed(price), NOW - age_ns)
     }
 
     fn depth(bids: &[(&str, &str)], asks: &[(&str, &str)], age_ns: u64) -> Observation {

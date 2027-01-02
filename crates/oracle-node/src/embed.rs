@@ -669,21 +669,7 @@ mod tests {
     }
 
     fn observation(instrument: InstrumentId, kind: ObsKind, price: &str, at: u64) -> Observation {
-        Observation {
-            instrument,
-            kind,
-            price: fixed(price),
-            bid: None,
-            ask: None,
-            bid_qty: None,
-            ask_qty: None,
-            depth_notional_1bp: None,
-            exchange_time_ns: None,
-            local_recv_ns: at,
-            seq: None,
-            book: None,
-            funding: None,
-        }
+        Observation::new(instrument, kind, fixed(price), at)
     }
 
     /// The spot top of book and its depth, with the bid `ticks` tenths above 64,000.

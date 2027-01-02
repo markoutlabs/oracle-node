@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use super::PerIp;
+use crate::per_ip::{PerIp, client_key};
 
 #[derive(Default)]
 struct Open {
@@ -46,13 +46,14 @@ impl Admission {
         }
     }
 
-    /// Takes a place for a connection under `key`, from [`crate::Limits::key`]. With
+    /// Takes a place for a connection from `ip`, under its [`client_key`]. With
     /// `None`, only the total counts.
     ///
     /// # Errors
     ///
     /// Returns the limit that is reached.
-    pub fn admit(this: &Arc<Self>, key: Option<IpAddr>) -> Result<Admitted, Refusal> {
+    pub fn admit(this: &Arc<Self>, ip: Option<IpAddr>) -> Result<Admitted, Refusal> {
+        let key = ip.map(client_key);
         let mut open = this.lock();
         // A connection refused for lack of a place spends none of the rate.
         if open.total >= this.max_total {
@@ -108,10 +109,12 @@ impl Drop for Admitted {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use crate::limit::client_key;
-    use crate::limit::tests::ip;
+
+    pub(crate) fn ip(text: &str) -> IpAddr {
+        text.parse().expect("an address")
+    }
 
     fn admission(max_total: usize, per_ip: usize, per_minute: u32) -> Arc<Admission> {
         Arc::new(Admission::new(
@@ -124,15 +127,14 @@ mod tests {
     #[test]
     fn admission_counts_each_address_and_frees_on_drop() {
         let admission = admission(16, 1, 30);
-        let first =
-            Admission::admit(&admission, Some(client_key(ip("2001:db8::1")))).expect("first");
+        let first = Admission::admit(&admission, Some(ip("2001:db8::1"))).expect("first");
         assert_eq!(
-            Admission::admit(&admission, Some(client_key(ip("2001:db8::2")))).err(),
+            Admission::admit(&admission, Some(ip("2001:db8::2"))).err(),
             Some(Refusal::TooManyOpen),
             "one for each /64"
         );
         drop(first);
-        assert!(Admission::admit(&admission, Some(client_key(ip("2001:db8::1")))).is_ok());
+        assert!(Admission::admit(&admission, Some(ip("2001:db8::1"))).is_ok());
         assert_eq!(admission.open(), 0);
         assert!(admission.lock().per_ip.is_empty(), "no address is kept");
     }

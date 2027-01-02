@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use backon::{BackoffBuilder, ConstantBuilder};
-use oracle_types::{FeedId, FeedKind, InstrumentId, MarketKind, Symbol, Venue};
+use oracle_types::{FeedId, FeedKind, InstrumentId, MarketKind, Symbol, Venue, nanos};
 use oracle_wire::{Address, Registry, VerifiedFeedSet, VerifyError, feed_id};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -235,7 +235,7 @@ impl OracleClient {
     }
 
     pub(super) fn refresh_due(&self, now_ns: u64) -> bool {
-        let floor = u64::try_from(self.refresh_interval.as_nanos()).unwrap_or(u64::MAX);
+        let floor = nanos(self.refresh_interval);
         self.source.is_some()
             && self
                 .last_refresh_attempt_ns

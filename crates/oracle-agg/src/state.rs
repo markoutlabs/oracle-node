@@ -1,11 +1,10 @@
 //! The stateful aggregator: routing, per-venue state, and publication policy.
 
 use std::collections::HashMap;
-use std::time::Duration;
 
 use oracle_types::{
     FeedId, Fixed, FixedError, Flags, InstrumentId, ObsKind, Observation, PriceUpdate, QTY_EXPO,
-    RATE_EXPO, SourceStatus, VenueEntry, VenueReport,
+    RATE_EXPO, SourceStatus, VenueEntry, VenueReport, nanos,
 };
 
 use crate::aggregate::{self, Outcome, Peg, Reasons};
@@ -708,10 +707,10 @@ impl FeedRuntime {
     }
 
     fn poll_venues(&mut self, now_ns: u64) -> Option<VenueReport> {
-        let min_interval = duration_ns(self.config.min_interval.max(self.config.venue_interval));
+        let min_interval = nanos(self.config.min_interval.max(self.config.venue_interval));
         if let Some(last) = self.venue_last_ns {
             let elapsed = now_ns.saturating_sub(last);
-            if !self.venue_dirty && elapsed < duration_ns(self.config.heartbeat) {
+            if !self.venue_dirty && elapsed < nanos(self.config.heartbeat) {
                 return None;
             }
             if elapsed < min_interval {
@@ -768,12 +767,12 @@ impl FeedRuntime {
             Cause::Flags
         } else if moved {
             Cause::Moved
-        } else if elapsed >= duration_ns(self.config.heartbeat) {
+        } else if elapsed >= nanos(self.config.heartbeat) {
             Cause::Heartbeat
         } else {
             return Decision::Hold;
         };
-        let min_interval = duration_ns(self.config.min_interval);
+        let min_interval = nanos(self.config.min_interval);
         if elapsed < min_interval {
             Decision::RateCapped {
                 until_ns: last.publish_time_ns.saturating_add(min_interval),
@@ -806,7 +805,7 @@ impl FeedRuntime {
             return;
         };
         let dt = now_ns.saturating_sub(self.reference_at_ns);
-        let half_life = duration_ns(self.config.ema_half_life).max(1);
+        let half_life = nanos(self.config.ema_half_life).max(1);
         let updated = (|| {
             let dt = Fixed::from_raw(i128::from(dt));
             let half_life = Fixed::from_raw(i128::from(half_life));
@@ -819,11 +818,6 @@ impl FeedRuntime {
             self.reference_at_ns = now_ns;
         }
     }
-}
-
-/// Converts a duration to nanoseconds, saturating.
-fn duration_ns(duration: Duration) -> u64 {
-    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
 
 /// How each source counted, with its share of the weight in basis points.
@@ -939,19 +933,11 @@ mod tests {
 
     fn book(venue: Venue, bid: &str, ask: &str, recv_ns: u64) -> Observation {
         Observation {
-            instrument: instrument(venue),
-            kind: ObsKind::BookTop,
-            price: fixed(bid),
             bid: Some(fixed(bid)),
             ask: Some(fixed(ask)),
             bid_qty: Some(Fixed::ONE),
             ask_qty: Some(Fixed::ONE),
-            depth_notional_1bp: None,
-            exchange_time_ns: None,
-            local_recv_ns: recv_ns,
-            seq: None,
-            book: None,
-            funding: None,
+            ..Observation::new(instrument(venue), ObsKind::BookTop, fixed(bid), recv_ns)
         }
     }
 
@@ -969,6 +955,23 @@ mod tests {
         for (venue, bid, ask) in prices {
             aggregator.observe(&book(*venue, bid, ask, at_ns));
         }
+    }
+
+    fn both(bid: &'static str, ask: &'static str) -> [(Venue, &'static str, &'static str); 2] {
+        [(Venue::Binance, bid, ask), (Venue::Bybit, bid, ask)]
+    }
+
+    /// Two venues at one price, and the first publish at `SECOND`.
+    fn started() -> Aggregator {
+        let mut aggregator = aggregator();
+        feed(&mut aggregator, SECOND, &both("100", "100.02"));
+        assert!(
+            aggregator
+                .poll(feed_id(), SECOND)
+                .expect("no error")
+                .is_some()
+        );
+        aggregator
     }
 
     fn eth(venues: &[Venue]) -> FeedConfig {
@@ -1072,20 +1075,7 @@ mod tests {
 
     #[test]
     fn first_poll_publishes() {
-        let mut aggregator = aggregator();
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[
-                (Venue::Binance, "100", "100.02"),
-                (Venue::Bybit, "100.01", "100.03"),
-                (Venue::Okx, "99.99", "100.01"),
-            ],
-        );
-        let update = aggregator
-            .poll(feed_id(), SECOND)
-            .expect("no error")
-            .expect("publishes");
+        let update = published(&mut aggregator(), SECOND);
         assert_eq!(update.seq, 1);
         assert_eq!(update.prev_publish_time_ns, 0);
         assert_eq!(update.num_sources, 3);
@@ -1118,24 +1108,11 @@ mod tests {
 
     #[test]
     fn a_quiet_feed_is_suppressed_until_the_heartbeat() {
-        let mut aggregator = aggregator();
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
-        assert!(
-            aggregator
-                .poll(feed_id(), SECOND)
-                .expect("no error")
-                .is_some()
-        );
+        let mut aggregator = started();
 
         // 100ms later, nothing has moved: past min_interval, short of heartbeat.
         let later = SECOND + 100_000_000;
-        feed(&mut aggregator, later, &[(Venue::Binance, "100", "100.02")]);
-        feed(&mut aggregator, later, &[(Venue::Bybit, "100", "100.02")]);
+        feed(&mut aggregator, later, &both("100", "100.02"));
         assert!(
             aggregator
                 .poll(feed_id(), later)
@@ -1145,16 +1122,7 @@ mod tests {
 
         // A full second later the heartbeat fires.
         let heartbeat = SECOND + 1_000_000_000;
-        feed(
-            &mut aggregator,
-            heartbeat,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(
-            &mut aggregator,
-            heartbeat,
-            &[(Venue::Bybit, "100", "100.02")],
-        );
+        feed(&mut aggregator, heartbeat, &both("100", "100.02"));
         let update = aggregator
             .poll(feed_id(), heartbeat)
             .expect("no error")
@@ -1165,28 +1133,11 @@ mod tests {
 
     #[test]
     fn a_move_past_the_deviation_threshold_publishes_early() {
-        let mut aggregator = aggregator();
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
-        assert!(
-            aggregator
-                .poll(feed_id(), SECOND)
-                .expect("no error")
-                .is_some()
-        );
+        let mut aggregator = started();
 
         // 10bp move, well past the 1bp threshold, only 100ms later.
         let later = SECOND + 100_000_000;
-        feed(
-            &mut aggregator,
-            later,
-            &[(Venue::Binance, "100.1", "100.12")],
-        );
-        feed(&mut aggregator, later, &[(Venue::Bybit, "100.1", "100.12")]);
+        feed(&mut aggregator, later, &both("100.1", "100.12"));
         assert!(
             aggregator
                 .poll(feed_id(), later)
@@ -1197,24 +1148,11 @@ mod tests {
 
     #[test]
     fn the_rate_cap_is_applied_before_every_other_trigger() {
-        let mut aggregator = aggregator();
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
-        assert!(
-            aggregator
-                .poll(feed_id(), SECOND)
-                .expect("no error")
-                .is_some()
-        );
+        let mut aggregator = started();
 
         // A huge move 10ms later, inside the 50ms cap: suppressed regardless.
         let soon = SECOND + 10_000_000;
-        feed(&mut aggregator, soon, &[(Venue::Binance, "200", "200.02")]);
-        feed(&mut aggregator, soon, &[(Venue::Bybit, "200", "200.02")]);
+        feed(&mut aggregator, soon, &both("200", "200.02"));
         assert!(
             aggregator
                 .poll(feed_id(), soon)
@@ -1226,7 +1164,6 @@ mod tests {
     #[test]
     fn poll_changed_evaluates_only_feeds_with_new_input() {
         let mut aggregator = aggregator();
-        let both = |bid, ask| [(Venue::Binance, bid, ask), (Venue::Bybit, bid, ask)];
         feed(&mut aggregator, SECOND, &both("100", "100.02"));
         assert_eq!(aggregator.poll_changed(SECOND).0.len(), 1);
 
@@ -1248,7 +1185,6 @@ mod tests {
     #[test]
     fn a_rate_capped_move_is_due_when_the_cap_expires() {
         let mut aggregator = aggregator();
-        let both = |bid, ask| [(Venue::Binance, bid, ask), (Venue::Bybit, bid, ask)];
         feed(&mut aggregator, SECOND, &both("100", "100.02"));
         assert_eq!(aggregator.poll_changed(SECOND).0.len(), 1);
         assert_eq!(aggregator.next_retry_ns(), None);
@@ -1261,10 +1197,6 @@ mod tests {
         assert!(aggregator.poll_changed(due - 1).0.is_empty(), "not due yet");
         assert_eq!(aggregator.poll_changed(due).0.len(), 1);
         assert_eq!(aggregator.next_retry_ns(), None);
-    }
-
-    fn both(bid: &'static str, ask: &'static str) -> [(Venue, &'static str, &'static str); 2] {
-        [(Venue::Binance, bid, ask), (Venue::Bybit, bid, ask)]
     }
 
     fn trigger(cause: Cause, observed_ns: u64) -> Option<Trigger> {
@@ -1524,12 +1456,7 @@ mod tests {
     #[test]
     fn losing_quorum_halts_and_carries_the_last_good_price() {
         let mut aggregator = aggregator();
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
+        feed(&mut aggregator, SECOND, &both("100", "100.02"));
         let good = aggregator
             .poll(feed_id(), SECOND)
             .expect("no error")
@@ -1604,19 +1531,7 @@ mod tests {
 
     #[test]
     fn recovering_from_a_halt_publishes_the_transition_immediately() {
-        let mut aggregator = aggregator();
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
-        assert!(
-            aggregator
-                .poll(feed_id(), SECOND)
-                .expect("no error")
-                .is_some()
-        );
+        let mut aggregator = started();
 
         let halt_at = SECOND + 3 * SECOND;
         assert!(
@@ -1630,12 +1545,7 @@ mod tests {
 
         // Data returns 100ms later: past min_interval, well short of heartbeat.
         let recover = halt_at + 100_000_000;
-        feed(
-            &mut aggregator,
-            recover,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, recover, &[(Venue::Bybit, "100", "100.02")]);
+        feed(&mut aggregator, recover, &both("100", "100.02"));
         let update = aggregator
             .poll(feed_id(), recover)
             .expect("no error")
@@ -1651,12 +1561,7 @@ mod tests {
     #[test]
     fn the_sequence_floor_puts_a_restart_above_the_previous_run() {
         let mut aggregator = aggregator().with_sequence_floor(1_000_000);
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
+        feed(&mut aggregator, SECOND, &both("100", "100.02"));
         let first = aggregator
             .poll(feed_id(), SECOND)
             .expect("no error")
@@ -1670,8 +1575,7 @@ mod tests {
         let mut seen = Vec::new();
         for tick in 0..10_u64 {
             let at = SECOND + tick * SECOND;
-            feed(&mut aggregator, at, &[(Venue::Binance, "100", "100.02")]);
-            feed(&mut aggregator, at, &[(Venue::Bybit, "100", "100.02")]);
+            feed(&mut aggregator, at, &both("100", "100.02"));
             if let Some(update) = aggregator.poll(feed_id(), at).expect("no error") {
                 seen.push(update.seq);
             }
@@ -1692,12 +1596,7 @@ mod tests {
             ..book(Venue::Binance, "100", "100.02", SECOND)
         };
         aggregator.observe(&stranger);
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
+        feed(&mut aggregator, SECOND, &both("100", "100.02"));
         let update = aggregator
             .poll(feed_id(), SECOND)
             .expect("no error")
@@ -1720,12 +1619,7 @@ mod tests {
         // Exponent -18 cannot hold a price near 100 in an i64 mantissa.
         config.expo = -18;
         let mut aggregator = Aggregator::new(vec![config]).expect("valid config");
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
+        feed(&mut aggregator, SECOND, &both("100", "100.02"));
         assert!(matches!(
             aggregator.poll(feed_id(), SECOND),
             Err(AggError::Unrepresentable { .. })
@@ -1739,12 +1633,7 @@ mod tests {
         broken.feed_id = FeedId::from_bytes([2; 32]);
         broken.expo = -18;
         let mut aggregator = Aggregator::new(vec![healthy, broken]).expect("valid config");
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
+        feed(&mut aggregator, SECOND, &both("100", "100.02"));
 
         let (updates, errors) = aggregator.poll_all(SECOND);
         assert_eq!(updates.len(), 1, "the healthy feed must still publish");
@@ -1753,19 +1642,7 @@ mod tests {
 
     #[test]
     fn the_reference_ignores_carried_forward_halt_prices() {
-        let mut aggregator = aggregator();
-        feed(
-            &mut aggregator,
-            SECOND,
-            &[(Venue::Binance, "100", "100.02")],
-        );
-        feed(&mut aggregator, SECOND, &[(Venue::Bybit, "100", "100.02")]);
-        assert!(
-            aggregator
-                .poll(feed_id(), SECOND)
-                .expect("no error")
-                .is_some()
-        );
+        let mut aggregator = started();
 
         // Halt for a long time. A stuck feed must not drag its own sanity band.
         for tick in 1..60_u64 {
@@ -1777,28 +1654,14 @@ mod tests {
 
     #[test]
     fn a_real_move_past_the_band_ends_its_halt() {
-        let mut aggregator = aggregator();
-        let quote = |aggregator: &mut Aggregator, at: u64, bid: &str, ask: &str| {
-            feed(
-                aggregator,
-                at,
-                &[(Venue::Binance, bid, ask), (Venue::Bybit, bid, ask)],
-            );
-        };
-        quote(&mut aggregator, SECOND, "100", "100.02");
-        assert!(
-            aggregator
-                .poll(feed_id(), SECOND)
-                .expect("no error")
-                .is_some()
-        );
+        let mut aggregator = started();
 
         // Every venue moves to 40, below half of the reference, and stays there.
         let mut halted = false;
         let mut resumed = None;
         for second in 2..900_u64 {
             let at = second * SECOND;
-            quote(&mut aggregator, at, "40", "40.02");
+            feed(&mut aggregator, at, &both("40", "40.02"));
             let Some(update) = aggregator.poll(feed_id(), at).expect("no error") else {
                 continue;
             };

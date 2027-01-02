@@ -46,3 +46,9 @@ pub use venue_report::{
 
 /// Nanoseconds in one second, as `u64`.
 pub const NANOS_PER_SEC: u64 = 1_000_000_000;
+
+/// A duration in nanoseconds, saturating.
+#[must_use]
+pub fn nanos(duration: core::time::Duration) -> u64 {
+    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
+}

@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use oracle_types::{
     BookUpdate, FeedId, FeedKind, FundingUpdate, InstrumentId, NANOS_PER_SEC, PriceUpdate,
-    VenueReport,
+    VenueReport, nanos,
 };
 use oracle_wire::{
     Address, MAX_FEEDS, NodeListing, Recovered, UnverifiedBookFrame, UnverifiedFrame,
@@ -743,11 +743,6 @@ pub fn verify_historical(frame: &[u8], listing: &NodeListing) -> Result<PriceUpd
 /// Every address a registry lists.
 fn addresses(registry: &VerifiedRegistry) -> impl Iterator<Item = Address> + '_ {
     registry.nodes().iter().map(|node| node.address)
-}
-
-/// Converts a duration to nanoseconds, saturating.
-fn nanos(duration: Duration) -> u64 {
-    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]

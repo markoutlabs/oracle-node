@@ -4,10 +4,9 @@ use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use oracle_limit::Admitted;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
-
-use crate::limit::Admitted;
 
 /// A socket with its place. The place goes with the socket into a WebSocket
 /// upgrade, so it is free only when the socket closes.

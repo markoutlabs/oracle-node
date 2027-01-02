@@ -296,19 +296,6 @@ impl Fixed {
         }
     }
 
-    /// Returns `-1`, `0`, or `1` matching the sign of the value.
-    #[inline]
-    #[must_use]
-    pub const fn signum(self) -> i32 {
-        if self.0 < 0 {
-            -1
-        } else if self.0 > 0 {
-            1
-        } else {
-            0
-        }
-    }
-
     /// Returns `true` if the value is greater than zero.
     #[inline]
     #[must_use]

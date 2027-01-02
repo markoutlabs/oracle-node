@@ -246,8 +246,6 @@ pub struct Observation {
     pub bid_qty: Option<Fixed>,
     /// Size resting at the best offer.
     pub ask_qty: Option<Fixed>,
-    /// Notional resting within one basis point of mid, the liquidity weight input.
-    pub depth_notional_1bp: Option<Fixed>,
     /// The venue's own timestamp, when it supplies one. Diagnostics only — see
     /// the type documentation.
     pub exchange_time_ns: Option<u64>,
@@ -262,6 +260,30 @@ pub struct Observation {
 }
 
 impl Observation {
+    /// An observation of `kind` at `price`, with nothing else set.
+    #[must_use]
+    pub const fn new(
+        instrument: InstrumentId,
+        kind: ObsKind,
+        price: Fixed,
+        local_recv_ns: u64,
+    ) -> Self {
+        Self {
+            instrument,
+            kind,
+            price,
+            bid: None,
+            ask: None,
+            bid_qty: None,
+            ask_qty: None,
+            exchange_time_ns: None,
+            local_recv_ns,
+            seq: None,
+            book: None,
+            funding: None,
+        }
+    }
+
     /// Returns the venue that produced this observation.
     #[must_use]
     pub const fn venue(&self) -> Venue {
@@ -363,19 +385,17 @@ mod tests {
 
     fn book(bid: &str, ask: &str, bid_qty: &str, ask_qty: &str) -> Observation {
         Observation {
-            instrument: InstrumentId::new(Venue::Binance, MarketKind::Spot, "BTCUSDT"),
-            kind: ObsKind::BookTop,
-            price: fixed(bid),
             bid: Some(fixed(bid)),
             ask: Some(fixed(ask)),
             bid_qty: Some(fixed(bid_qty)),
             ask_qty: Some(fixed(ask_qty)),
-            depth_notional_1bp: None,
             exchange_time_ns: Some(1_000),
-            local_recv_ns: 2_000,
-            seq: None,
-            book: None,
-            funding: None,
+            ..Observation::new(
+                InstrumentId::new(Venue::Binance, MarketKind::Spot, "BTCUSDT"),
+                ObsKind::BookTop,
+                fixed(bid),
+                2_000,
+            )
         }
     }
 

@@ -94,15 +94,6 @@ impl PriceUpdate {
         self.conf_fixed().ok()?.to_bps_of(price)
     }
 
-    /// Returns how stale the underlying market data is, in nanoseconds.
-    ///
-    /// Measured from `observation_time_ns`, not `publish_time_ns`: a node can
-    /// sign a fresh envelope around stale data.
-    #[must_use]
-    pub const fn observation_age_ns(&self, now_ns: u64) -> u64 {
-        now_ns.saturating_sub(self.observation_time_ns)
-    }
-
     /// Returns `true` if this update may be used for settlement.
     #[must_use]
     pub const fn is_usable(&self) -> bool {
@@ -254,14 +245,6 @@ mod tests {
         let bps = update.conf_bps().expect("nonzero price");
         assert!(bps.is_positive());
         assert!(bps < "0.01".parse().expect("valid"), "got {bps}");
-    }
-
-    #[test]
-    fn observation_age_uses_observation_time() {
-        let update = sample();
-        let now = update.publish_time_ns;
-        assert_eq!(update.observation_age_ns(now), 2_456_789);
-        assert_eq!(update.observation_age_ns(0), 0);
     }
 
     #[test]

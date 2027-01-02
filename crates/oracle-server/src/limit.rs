@@ -1,22 +1,12 @@
 //! Limits on what one peer can cost the node before and after it authenticates.
-//!
-//! An IPv6 peer usually owns a whole /64, so a limit keys it by that prefix.
-//! Otherwise one peer could take a fresh address for each socket.
-//!
-//! - `per_ip`: the key of an address, and a rate for each key.
-//! - `admission`: open connections, in total and for each key.
-
-mod admission;
-mod per_ip;
+//! [`oracle_limit`] counts them.
 
 use std::net::IpAddr;
 use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::Duration;
 
+use oracle_limit::client_key;
 use serde::Deserialize;
-
-pub use admission::{Admission, Admitted, Refusal};
-pub use per_ip::{PerIp, client_key};
 
 /// The `[server.limits]` of a node. Each value is above 0.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -94,7 +84,7 @@ impl Limits {
 mod tests {
     use super::*;
 
-    pub(super) fn ip(text: &str) -> IpAddr {
+    fn ip(text: &str) -> IpAddr {
         text.parse().expect("an address")
     }
 

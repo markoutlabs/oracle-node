@@ -11,7 +11,7 @@ use oracle_transport::{
     ClientHandshake, ClientSession, Control, HandshakeMessage, KEY_GRACE_SECS, TYPE_CONTROL,
     TYPE_FRAME, TransportError, os_rng,
 };
-use oracle_types::{NANOS_PER_SEC, Symbol};
+use oracle_types::{NANOS_PER_SEC, Symbol, nanos};
 use oracle_wire::{Address, Signer, feed_id};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
@@ -349,8 +349,7 @@ async fn node_loop(target: NodeTarget, tx: mpsc::Sender<Inbound>, shutdown: Canc
             break;
         }
         let delay = backoff.next().unwrap_or(RECONNECT_MAX);
-        let retry_at_ns =
-            now_unix_nanos().saturating_add(u64::try_from(delay.as_nanos()).unwrap_or(u64::MAX));
+        let retry_at_ns = now_unix_nanos().saturating_add(nanos(delay));
         target.links.update(target.node, |link| {
             link.state = ConnectionState::Backoff { retry_at_ns };
         });

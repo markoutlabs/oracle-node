@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use oracle_types::{FeedId, InstrumentId, Symbol};
+use oracle_types::{FeedId, InstrumentId, Symbol, nanos};
 use oracle_wire::{
     Address, Registry, Signer, VerifiedFeedSet, VerifiedRegistry, VerifyError, feed_id,
 };
@@ -674,7 +674,7 @@ impl Drop for OracleClient {
 pub fn now_unix_nanos() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX))
+        .map_or(0, nanos)
 }
 
 #[cfg(test)]

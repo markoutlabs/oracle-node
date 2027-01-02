@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use arc_swap::ArcSwap;
-use oracle_types::NANOS_PER_SEC;
+use oracle_types::{NANOS_PER_SEC, nanos};
 
 /// While the clock gives back a lead, it loses one nanosecond in this many: it
 /// runs at 90% speed.
@@ -81,11 +81,7 @@ struct Anchor {
 impl Anchor {
     fn read(&self, at: Instant) -> u64 {
         let elapsed = at.saturating_duration_since(self.instant);
-        slewed(
-            self.unix_ns,
-            u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX),
-            self.lead_ns,
-        )
+        slewed(self.unix_ns, nanos(elapsed), self.lead_ns)
     }
 }
 
@@ -193,7 +189,7 @@ impl Default for MonotonicClock {
 pub fn wall_clock_unix_nanos() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX))
+        .map_or(0, nanos)
 }
 
 /// Converts venue milliseconds to unix nanoseconds.

@@ -33,9 +33,6 @@ pub const MAX_FRAME_AGE: Duration = Duration::from_secs(25);
 /// The production push heartbeat, from `PUSH=60,2,60` (SPEC §3.7).
 pub const PRODUCTION_HEARTBEAT_SECS: u64 = 60;
 
-/// The production push deviation in basis points, from `PUSH=60,2,60`.
-pub const PRODUCTION_DEVIATION_BPS: u32 = 2;
-
 /// The production minimum push interval, from `PUSH=60,2,60`. One push a minute for each node holds the cycle cost.
 pub const PRODUCTION_MIN_INTERVAL_SECS: u64 = 60;
 

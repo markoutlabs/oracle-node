@@ -106,19 +106,11 @@ fn aggregator(max_peg_conf_bps: &str) -> Aggregator {
 fn book(venue: Venue, venue_symbol: &str, mid: Fixed, width: &str, at: u64) -> Observation {
     let half = mid.checked_mul(fixed(width)).expect("in range");
     Observation {
-        instrument: instrument(venue, venue_symbol),
-        kind: ObsKind::BookTop,
-        price: mid,
         bid: Some(mid.checked_sub(half).expect("in range")),
         ask: Some(mid.checked_add(half).expect("in range")),
         bid_qty: Some(Fixed::ONE),
         ask_qty: Some(Fixed::ONE),
-        depth_notional_1bp: None,
-        exchange_time_ns: None,
-        local_recv_ns: at,
-        seq: None,
-        book: None,
-        funding: None,
+        ..Observation::new(instrument(venue, venue_symbol), ObsKind::BookTop, mid, at)
     }
 }
 

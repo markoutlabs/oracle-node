@@ -37,28 +37,20 @@ use crate::DecodeError;
 use crate::book::LastFunding;
 use crate::instrument::InstrumentEntry;
 
-/// The moving values that a venue's subscription gives one instrument, for the
-/// silence check. It follows each venue's `subscribe_frames`.
+/// The moving values that the subscription of KuCoin, MEXC or Toobit gives one
+/// instrument, for the silence check. A [`StreamHandler`] states its own.
 pub(crate) fn moving_kinds(venue: Venue, entry: &InstrumentEntry) -> Vec<ObsKind> {
     let perp = entry.instrument.market.is_perp();
-    // Some venues send the top of every market and the book beside it; the
+    // KuCoin and MEXC spot send the top of every market and the book beside it; the
     // others send a market its book in place of its top.
-    let top_and_depth = matches!(
-        (venue, perp),
-        (Venue::Kraken | Venue::Deribit, _) | (Venue::Mexc, false) | (Venue::Kucoin, _)
-    );
+    let top_and_depth = matches!((venue, perp), (Venue::Mexc, false) | (Venue::Kucoin, _));
     let mut kinds = match (top_and_depth, entry.depth) {
         (true, true) => vec![ObsKind::BookTop, ObsKind::Depth],
         (_, true) => vec![ObsKind::Depth],
         (_, false) => vec![ObsKind::BookTop],
     };
-    let marks: &[ObsKind] = match venue {
-        Venue::Dydx => &[ObsKind::MarkPrice],
-        Venue::Coinbase | Venue::Bitstamp | Venue::Toobit => &[],
-        _ => &[ObsKind::MarkPrice, ObsKind::IndexPrice],
-    };
     if perp {
-        kinds.extend_from_slice(marks);
+        kinds.extend([ObsKind::MarkPrice, ObsKind::IndexPrice]);
     }
     kinds
 }
@@ -70,21 +62,7 @@ pub(crate) fn observation(
     price: Fixed,
     local_recv_ns: u64,
 ) -> Observation {
-    Observation {
-        instrument: entry.instrument.clone(),
-        kind,
-        price,
-        bid: None,
-        ask: None,
-        bid_qty: None,
-        ask_qty: None,
-        depth_notional_1bp: None,
-        exchange_time_ns: None,
-        local_recv_ns,
-        seq: None,
-        book: None,
-        funding: None,
-    }
+    Observation::new(entry.instrument.clone(), kind, price, local_recv_ns)
 }
 
 /// A JSON value parsed from its raw text.
@@ -216,14 +194,19 @@ mod tests {
     fn each_venue_expects_the_moving_values_it_subscribes_to() {
         use ObsKind::{BookTop, Depth, IndexPrice, MarkPrice};
         let perp = MarketKind::LinearPerp;
-        assert_eq!(kinds_of(Venue::Gate, MarketKind::Spot, true), [Depth]);
-        assert_eq!(kinds_of(Venue::Gate, MarketKind::Spot, false), [BookTop]);
         assert_eq!(
-            kinds_of(Venue::Deribit, MarketKind::InversePerp, false),
-            [BookTop, MarkPrice, IndexPrice]
+            kinds_of(Venue::Kucoin, perp, true),
+            [BookTop, Depth, MarkPrice, IndexPrice]
         );
-        assert_eq!(kinds_of(Venue::Dydx, perp, true), [Depth, MarkPrice]);
-        assert_eq!(kinds_of(Venue::Coinbase, MarketKind::Spot, true), [Depth]);
+        assert_eq!(kinds_of(Venue::Kucoin, MarketKind::Spot, false), [BookTop]);
+        assert_eq!(
+            kinds_of(Venue::Mexc, perp, true),
+            [Depth, MarkPrice, IndexPrice]
+        );
+        assert_eq!(
+            kinds_of(Venue::Mexc, MarketKind::Spot, true),
+            [BookTop, Depth]
+        );
         assert_eq!(kinds_of(Venue::Toobit, MarketKind::Spot, true), [Depth]);
         assert_eq!(kinds_of(Venue::Toobit, MarketKind::Spot, false), [BookTop]);
     }

@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+oracle-limit.workspace = true
 oracle-transport.workspace = true
 oracle-types.workspace = true
 oracle-wire.workspace = true
@@ -22,7 +23,6 @@ hyper = { workspace = true, features = ["http1", "server"] }
 hyper-util = { workspace = true, features = ["tokio"] }
 serde = { workspace = true }
 serde_json.workspace = true
-thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "net"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tower.workspace = true

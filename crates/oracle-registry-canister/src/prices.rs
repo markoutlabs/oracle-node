@@ -571,10 +571,9 @@ fn newest_publish_time(bytes: &[u8]) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use oracle_quorum::testing::{NEXT_EPOCH_NS, TestNode, registry_with};
-    use oracle_types::{Flags, NANOS_PER_SEC};
+    use oracle_types::{Flags, NANOS_PER_SEC, nanos};
 
     use super::*;
-    use crate::admission::nanos;
     use crate::testing::usd;
 
     /// Ten steps of [`TestNode::next`] after its first publish time: its first

@@ -13,6 +13,7 @@ use oracle_registry_api::{
     ACCEPT_MAX_AGE, ACCEPT_MAX_SKEW, CYCLES_RESERVE, MAX_BATCH_FRAME_BYTES, MAX_FRAMES_PER_PUSH,
     MAX_PUSH_BYTES, PRICE_CALL_CYCLES, PRODUCTION_HEARTBEAT_SECS, UNPACED_MIN_INTERVAL, Verdict,
 };
+use oracle_types::nanos;
 use oracle_wire::{
     Address, FRAME_TYPE_PRICE_BATCH, MAX_BATCH_UPDATES, PRICE_UPDATE_SIZE, PushPolicy,
     SIGNATURE_LEN, UnverifiedPriceBatch,
@@ -309,10 +310,6 @@ impl Admission {
         }
         Ok(PRICE_CALL_CYCLES)
     }
-}
-
-pub(crate) fn nanos(limit: Duration) -> u64 {
-    u64::try_from(limit.as_nanos()).unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]

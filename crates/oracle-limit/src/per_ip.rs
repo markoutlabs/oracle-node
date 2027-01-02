@@ -35,20 +35,21 @@ impl PerIp {
         }
     }
 
-    /// Takes one from the budget of `key`. Returns `false` when it is spent.
-    pub fn check(&self, key: IpAddr) -> bool {
+    /// Takes one from the budget of `ip`'s [`client_key`]. Returns `false` when
+    /// it is spent.
+    pub fn check(&self, ip: IpAddr) -> bool {
         if self.checks.fetch_add(1, Ordering::Relaxed) % PRUNE_EVERY == PRUNE_EVERY - 1 {
             self.limiter.retain_recent();
             self.limiter.shrink_to_fit();
         }
-        self.limiter.check_key(&key).is_ok()
+        self.limiter.check_key(&client_key(ip)).is_ok()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::limit::tests::ip;
+    use crate::admission::tests::ip;
     use std::time::Duration;
 
     #[test]
@@ -62,6 +63,19 @@ mod tests {
             client_key(ip("2001:db8:1:3::1"))
         );
         assert_eq!(client_key(ip("::ffff:203.0.113.7")), ip("203.0.113.7"));
+        // The node gives a key, the proxy an address: both count under one key.
+        for peer in ["2001:db8:1:2::1", "::1", "::ffff:203.0.113.7"] {
+            let key = client_key(ip(peer));
+            assert_eq!(client_key(key), key, "{peer}");
+        }
+    }
+
+    #[test]
+    fn the_budget_is_shared_by_a_64() {
+        let limit = PerIp::per_minute(NonZeroU32::MIN);
+        assert!(limit.check(ip("2001:db8::1")));
+        assert!(!limit.check(ip("2001:db8::2")), "the same /64");
+        assert!(limit.check(ip("127.0.0.1")));
     }
 
     #[test]

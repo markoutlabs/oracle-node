@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use oracle_types::{Fixed, PriceUpdate, Symbol};
+use oracle_types::{Fixed, PriceUpdate, Symbol, nanos};
 use oracle_wire::Address;
 use serde::Serialize;
 
@@ -129,7 +129,7 @@ struct Window {
 
 impl Window {
     fn record(&mut self, publish_ns: u64, received_ns: u64) {
-        let window = u64::try_from(WINDOW.as_nanos()).unwrap_or(u64::MAX);
+        let window = nanos(WINDOW);
         if self.started_ns == 0 {
             self.started_ns = received_ns;
         } else if received_ns.saturating_sub(self.started_ns) >= window {
@@ -143,7 +143,7 @@ impl Window {
     /// The last full window, or the first one while it fills. Nothing once the
     /// node has been silent for two windows.
     fn report(&self, now_ns: u64) -> Option<DeliveryWindow> {
-        let window = u64::try_from(WINDOW.as_nanos()).unwrap_or(u64::MAX);
+        let window = nanos(WINDOW);
         if self.started_ns == 0 || now_ns.saturating_sub(self.started_ns) > window.saturating_mul(2)
         {
             return None;

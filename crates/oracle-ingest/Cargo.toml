@@ -14,7 +14,6 @@ markout-venues-stream.workspace = true
 arc-swap.workspace = true
 async-trait.workspace = true
 backon.workspace = true
-crc32fast.workspace = true
 futures-util.workspace = true
 reqwest.workspace = true
 prost.workspace = true

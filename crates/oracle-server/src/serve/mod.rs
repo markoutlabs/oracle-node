@@ -18,13 +18,14 @@ use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioIo, TokioTimer};
+use oracle_limit::Admission;
 use tokio::net::TcpListener;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use tower::Service as _;
 use tracing::warn;
 
-use crate::limit::{Admission, Limits};
+use crate::limit::Limits;
 use held::Held;
 
 /// The largest request head in bytes; hyper answers 431 past it. A client

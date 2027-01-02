@@ -217,12 +217,6 @@ impl VerifiedClientList {
     pub fn clients(&self) -> &[ClientEntry] {
         &self.list.clients
     }
-
-    /// Returns the underlying list.
-    #[must_use]
-    pub const fn as_client_list(&self) -> &ClientList {
-        &self.list
-    }
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use oracle_types::{
     FUNDING_EXPO, FUNDING_HEARTBEAT, Fixed, FundingBasis, FundingInfo, FundingUpdate, InstrumentId,
-    OPEN_INTEREST_EXPO, ObsKind, Observation, OpenInterest, SettledFunding,
+    OPEN_INTEREST_EXPO, ObsKind, Observation, OpenInterest, SettledFunding, nanos,
 };
 
 /// The rate cap for each perpetual. Open interest moves with every trade, so
@@ -163,10 +163,6 @@ impl FundingPublisher {
     }
 }
 
-fn nanos(duration: Duration) -> u64 {
-    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -188,23 +184,13 @@ mod tests {
 
     fn funding(rate: &str, open_interest: &str, at: u64) -> Observation {
         Observation {
-            instrument: instrument(),
-            kind: ObsKind::Funding,
-            price: fixed(rate),
-            bid: None,
-            ask: None,
-            bid_qty: None,
-            ask_qty: None,
-            depth_notional_1bp: None,
             exchange_time_ns: Some(at - S / 10),
-            local_recv_ns: at,
-            seq: None,
-            book: None,
             funding: Some(Arc::new(FundingInfo {
                 interval_ns: Some(8 * 3_600 * S),
                 open_interest: Some((fixed(open_interest), OpenInterestUnit::Base)),
                 ..FundingInfo::new(FundingBasis::Interval)
             })),
+            ..Observation::new(instrument(), ObsKind::Funding, fixed(rate), at)
         }
     }
 

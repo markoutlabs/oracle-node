@@ -412,30 +412,9 @@ impl VerifiedBookUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::{NodeEntry, Quorum, Registry};
+    use crate::testing::{node, registry};
     use crate::{decode_venue_report, encode_venue_report};
     use oracle_types::{FeedId, VenueReport};
-
-    fn node() -> Signer {
-        Signer::from_secret(&[0x21; 32].into()).expect("valid key")
-    }
-
-    fn registry() -> VerifiedRegistry {
-        let governance = Signer::from_secret(&[0x91; 32].into()).expect("valid key");
-        let entry = NodeEntry {
-            address: node().address(),
-            endpoints: vec!["wss://eu1.example/v2/ws".to_owned()],
-            weight: 1,
-        };
-        let quorum = Quorum {
-            min_nodes: 1,
-            recommended: 3,
-        };
-        Registry::sign(&governance, 1, 1_754_582_400, vec![entry], quorum)
-            .expect("signs")
-            .verify(governance.address(), 0)
-            .expect("verifies")
-    }
 
     fn level(price: i64, qty: u64) -> BookLevel {
         BookLevel { price, qty }

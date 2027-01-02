@@ -66,19 +66,11 @@ fn book(venue: Venue, mid: &str, recv_ns: u64) -> Observation {
 
 fn quote_book(venue: Venue, bid: Fixed, ask: Fixed, recv_ns: u64) -> Observation {
     Observation {
-        instrument: instrument(venue),
-        kind: ObsKind::BookTop,
-        price: bid,
         bid: Some(bid),
         ask: Some(ask),
         bid_qty: Some(Fixed::ONE),
         ask_qty: Some(Fixed::ONE),
-        depth_notional_1bp: None,
-        exchange_time_ns: None,
-        local_recv_ns: recv_ns,
-        seq: None,
-        book: None,
-        funding: None,
+        ..Observation::new(instrument(venue), ObsKind::BookTop, bid, recv_ns)
     }
 }
 

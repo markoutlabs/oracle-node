@@ -255,19 +255,13 @@ mod tests {
 
     fn observation(sent_ns: u64, received_ns: u64) -> Observation {
         Observation {
-            instrument: InstrumentId::new(Venue::Kraken, MarketKind::Spot, "BTC/USD"),
-            kind: ObsKind::Trade,
-            price: Fixed::ONE,
-            bid: None,
-            ask: None,
-            bid_qty: None,
-            ask_qty: None,
-            depth_notional_1bp: None,
             exchange_time_ns: Some(sent_ns),
-            local_recv_ns: received_ns,
-            seq: None,
-            book: None,
-            funding: None,
+            ..Observation::new(
+                InstrumentId::new(Venue::Kraken, MarketKind::Spot, "BTC/USD"),
+                ObsKind::Trade,
+                Fixed::ONE,
+                received_ns,
+            )
         }
     }
 

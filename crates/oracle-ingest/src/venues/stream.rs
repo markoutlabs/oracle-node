@@ -465,9 +465,7 @@ fn book_rule(rule: stream::BookRule) -> book::BookRule {
     book::BookRule {
         continuity: continuity(rule.continuity),
         depth: rule.depth,
-        checksum: rule
-            .checksum
-            .map(|(levels, checksum)| book::Checksum::Text(levels, checksum)),
+        checksum: rule.checksum,
         shown: rule.shown,
     }
 }
